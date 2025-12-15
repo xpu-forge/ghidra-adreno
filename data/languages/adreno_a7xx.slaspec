@@ -1,0 +1,18 @@
+# ============================================================================
+# Qualcomm Adreno A7xx — SLEIGH specification (skeleton)
+#
+# Status: PLACEHOLDER. A7xx (Snapdragon 8 Gen 3+) introduces new cat6 / cat7
+# encodings versus A6xx; Freedreno's ir3 has growing but still-evolving
+# coverage of the deltas. Cross-check `src/freedreno/isa/` for the current
+# state before populating constructors.
+# ============================================================================
+
+@include "adreno_base.sinc"
+
+define token instr32(32)
+    instr_lo = (0,31)
+;
+
+:unk_instr  instr_lo  is instr_lo {
+    AdrenoCat0();
+}

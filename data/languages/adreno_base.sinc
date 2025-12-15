@@ -1,0 +1,160 @@
+# ============================================================================
+# Qualcomm Adreno GPU — Base Sleigh definitions
+# (shared across A3xx/A4xx/A5xx/A6xx/A7xx/A8xx variants)
+#
+# Status: SKELETON. The Adreno shader ISA is proprietary; this file defines
+# structural scaffolding (address spaces, register sets, predicate plumbing,
+# category-opcode pcodeops) so per-generation slaspecs have a common
+# foundation.
+#
+# Canonical public reference: the Freedreno driver in Mesa.
+#   - IR + scheduler:   src/freedreno/ir3/
+#   - Encoding tables:  src/freedreno/isa/*.xml
+#   - Disassembler:     src/freedreno/ir3/disasm.c
+# Anything below that conflicts with what Freedreno does should be treated
+# as wrong and updated.
+#
+# What is publicly known and informs this scaffold:
+#   - Adreno's shader core is a unified, predicated, scalar+vector design
+#     used for vertex, fragment, geometry, tessellation, and compute stages.
+#   - Instructions are grouped into categories cat0..cat6 (with cat7 added
+#     on newer parts). Each category has its own sub-opcode field layout:
+#         cat0  control flow / sync / nop
+#         cat1  mov / cov (type conversions)
+#         cat2  integer + float ALU
+#         cat3  three-source MAD / SEL / SHLG
+#         cat4  special-function unit (rcp, rsq, log2, exp2, sin, cos, sqrt)
+#         cat5  texture / sample (with sampler+texture descriptors)
+#         cat6  memory (load/store, atomics, shared/local/global)
+#         cat7  barriers / cache flush / fence (newer generations)
+#   - Registers are exposed as full (32-bit) r0..r63 AND as half-register
+#     sub-components r0.x / r0.y / r0.z / r0.w (each 16-bit) — instructions
+#     mix both granularities freely (used for FP16 / int16 paths).
+#   - Predicate registers p0.x..p0.w gate per-lane execution; most
+#     instructions can be predicated. The `(rpt)` / `(ss)` / `(sy)` /
+#     `(jp)` instruction flags appear as encoding bits, not separate
+#     opcodes.
+#
+# What is NOT public (treat as PLACEHOLDER until cross-checked against
+# Freedreno ir3):
+#   - Exact full-instruction word layout per generation
+#   - Per-gen extensions to the cat-N sub-opcode space
+#   - Half vs full register file aliasing semantics
+#   - Constant-file / immediate encoding details
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Endianness / alignment
+# ----------------------------------------------------------------------------
+define endian=little;
+define alignment=4;
+
+# ----------------------------------------------------------------------------
+# Address spaces
+# ----------------------------------------------------------------------------
+# global    : shader code + general-purpose memory view (default for Ghidra)
+# constants : uniform/constant buffer file (cat6 const loads)
+# shared    : workgroup-shared / LDS-equivalent (compute shaders)
+# private   : per-thread private memory
+# texture   : opaque texture/sampler descriptor space (cat5 references)
+define space global    type=ram_space size=4 default;
+define space constants type=ram_space size=4;
+define space shared    type=ram_space size=4;
+define space private   type=ram_space size=4;
+define space texture   type=ram_space size=4;
+define space register  type=ram_space size=4;
+
+# ----------------------------------------------------------------------------
+# Control registers
+# ----------------------------------------------------------------------------
+define register offset=0x0000 size=4 [
+    pc lr sp
+];
+
+# ----------------------------------------------------------------------------
+# Full 32-bit GPRs r0..r63.
+#
+# In Freedreno ir3, the same register file is addressed at half (16-bit)
+# granularity as r0.x / r0.y / r0.z / r0.w (and similarly for r1..r63),
+# giving 256 half registers. The half-register view is declared below as
+# an overlapping bank so SLEIGH can reference either width; per-generation
+# slaspecs may want to refine the overlay.
+# ----------------------------------------------------------------------------
+define register offset=0x0100 size=4 [
+    r0  r1  r2  r3  r4  r5  r6  r7
+    r8  r9  r10 r11 r12 r13 r14 r15
+    r16 r17 r18 r19 r20 r21 r22 r23
+    r24 r25 r26 r27 r28 r29 r30 r31
+    r32 r33 r34 r35 r36 r37 r38 r39
+    r40 r41 r42 r43 r44 r45 r46 r47
+    r48 r49 r50 r51 r52 r53 r54 r55
+    r56 r57 r58 r59 r60 r61 r62 r63
+];
+
+# Half-register sub-components, overlapping the full r0..r63 file.
+# r0 (offset 0x0100, 4 bytes) is composed of r0_x (0x0100) r0_y (0x0102)
+# r0_z is the upper half of the next full reg? No — in ir3 the .x/.y/.z/.w
+# convention names the four 16-bit lanes WITHIN the 64-bit "full + adjacent"
+# pair. Modeling here as a flat 16-bit overlay across the same 256-byte
+# window; per-generation slaspecs should refine.
+define register offset=0x0100 size=2 [
+    r0_x  r0_y  r1_x  r1_y  r2_x  r2_y  r3_x  r3_y
+    r4_x  r4_y  r5_x  r5_y  r6_x  r6_y  r7_x  r7_y
+    r8_x  r8_y  r9_x  r9_y  r10_x r10_y r11_x r11_y
+    r12_x r12_y r13_x r13_y r14_x r14_y r15_x r15_y
+    r16_x r16_y r17_x r17_y r18_x r18_y r19_x r19_y
+    r20_x r20_y r21_x r21_y r22_x r22_y r23_x r23_y
+    r24_x r24_y r25_x r25_y r26_x r26_y r27_x r27_y
+    r28_x r28_y r29_x r29_y r30_x r30_y r31_x r31_y
+    r32_x r32_y r33_x r33_y r34_x r34_y r35_x r35_y
+    r36_x r36_y r37_x r37_y r38_x r38_y r39_x r39_y
+    r40_x r40_y r41_x r41_y r42_x r42_y r43_x r43_y
+    r44_x r44_y r45_x r45_y r46_x r46_y r47_x r47_y
+    r48_x r48_y r49_x r49_y r50_x r50_y r51_x r51_y
+    r52_x r52_y r53_x r53_y r54_x r54_y r55_x r55_y
+    r56_x r56_y r57_x r57_y r58_x r58_y r59_x r59_y
+    r60_x r60_y r61_x r61_y r62_x r62_y r63_x r63_y
+];
+
+# ----------------------------------------------------------------------------
+# Predicate registers (1-bit lanes p0.x..p0.w in ir3).
+# ----------------------------------------------------------------------------
+define register offset=0x0400 size=1 [
+    p0_x p0_y p0_z p0_w
+];
+
+# ----------------------------------------------------------------------------
+# Address registers (a0.x is the indirect-addressing reg in ir3).
+# ----------------------------------------------------------------------------
+define register offset=0x0410 size=2 [
+    a0_x a0_y
+];
+
+# Context register for SLEIGH context tracking.
+define register offset=0x0500 size=4 contextreg;
+
+define context contextreg
+    phase=(0,0) noflow
+;
+
+# ----------------------------------------------------------------------------
+# Pcodeops representing semantics that cannot be modeled inline at this
+# scaffold stage. Per-generation slaspecs should refine these into real
+# constructors as encodings are recovered from Freedreno's `ir3`.
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoVecOp;        # generic vector ALU op
+define pcodeop AdrenoTexSample;    # cat5 texture sample (descriptor-driven)
+
+# One pcodeop per ir3 instruction category, kept as black boxes until
+# per-gen slaspecs decompose them into real constructors.
+define pcodeop AdrenoCat0;         # control flow / sync / nop (br, jump, end, kill)
+define pcodeop AdrenoCat1;         # mov / cov (type conversion)
+define pcodeop AdrenoCat2;         # int+float ALU (add, mul, cmps, etc.)
+define pcodeop AdrenoCat3;         # 3-source MAD / SEL / SHLG
+define pcodeop AdrenoCat4;         # SFU (rcp, rsq, log2, exp2, sin, cos, sqrt)
+define pcodeop AdrenoCat5;         # texture (sam, isam, getsize, getinfo...)
+define pcodeop AdrenoCat6;         # memory (ldg, stg, ldl, stl, atomic.*)
+
+# Newer ir3 also defines cat7 (barriers/fences) — declared here for forward
+# compatibility; A6xx+ slaspecs should use it.
+define pcodeop AdrenoCat7;         # barriers / cache flush / fence

@@ -1,0 +1,16 @@
+# ============================================================================
+# Qualcomm Adreno A5xx — SLEIGH specification (skeleton)
+#
+# Status: PLACEHOLDER. A5xx broadens the cat5 (texture) and cat6 (memory)
+# opcode space relative to A4xx; see Freedreno's ir3 XML for diffs.
+# ============================================================================
+
+@include "adreno_base.sinc"
+
+define token instr32(32)
+    instr_lo = (0,31)
+;
+
+:unk_instr  instr_lo  is instr_lo {
+    AdrenoCat0();
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<processor_spec>
+
+  <programcounter register="pc"/>
+
+  <context_data>
+    <tracked_set space="global">
+      <set name="contextreg" val="0"/>
+    </tracked_set>
+  </context_data>
+
+  <register_data>
+    <!-- Scalar/control registers (TODO: confirm against Freedreno ir3). -->
+    <register name="pc"  group="Special"/>
+    <register name="lr"  group="Special"/>
+    <register name="sp"  group="Special"/>
+
+    <!-- Predicate registers. In ir3 these are exposed as p0.x..p0.w. -->
+    <register name="p0_x" group="Predicate"/>
+    <register name="p0_y" group="Predicate"/>
+    <register name="p0_z" group="Predicate"/>
+    <register name="p0_w" group="Predicate"/>
+
+    <!-- Address registers (a0.x in ir3 is the indirect addressing reg). -->
+    <register name="a0_x" group="Address"/>
+    <register name="a0_y" group="Address"/>
+  </register_data>
+
+</processor_spec>

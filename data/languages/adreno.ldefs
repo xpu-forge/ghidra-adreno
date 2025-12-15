@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language_definitions>
+
+  <!--
+    Qualcomm Adreno GPU language variants.
+
+    The Adreno shader ISA is proprietary. The canonical public reference is
+    the Freedreno (Mesa) driver — specifically `src/freedreno/ir3` and the
+    machine-readable encoding XML under `src/freedreno/isa/`. The variants
+    below cover the publicly identified shader-core generations; SLEIGH
+    instruction tables for each are currently scaffolds (see
+    data/languages/adreno_*.slaspec).
+
+    All generations use a 32-bit little-endian address model for shader
+    code. Per-generation encoding deltas (notably across A5xx → A6xx and
+    A6xx → A7xx) should be reflected in the per-variant slaspecs as the
+    real instruction tables come in.
+  -->
+
+  <language processor="Adreno"
+           endian="little"
+           size="32"
+           variant="A3xx"
+           version="0.1"
+           slafile="adreno_a3xx.sla"
+           processorspec="adreno.pspec"
+           id="Adreno:LE:32:A3xx">
+    <description>Qualcomm Adreno A3xx (Adreno 300 series shader core)</description>
+    <compiler name="default" spec="adreno.cspec" id="default"/>
+  </language>
+
+  <language processor="Adreno"
+           endian="little"
+           size="32"
+           variant="A4xx"
+           version="0.1"
+           slafile="adreno_a4xx.sla"
+           processorspec="adreno.pspec"
+           id="Adreno:LE:32:A4xx">
+    <description>Qualcomm Adreno A4xx (Adreno 400 series shader core)</description>
+    <compiler name="default" spec="adreno.cspec" id="default"/>
+  </language>
+
+  <language processor="Adreno"
+           endian="little"
+           size="32"
+           variant="A5xx"
+           version="0.1"
+           slafile="adreno_a5xx.sla"
+           processorspec="adreno.pspec"
+           id="Adreno:LE:32:A5xx">
+    <description>Qualcomm Adreno A5xx (Adreno 500 series shader core)</description>
+    <compiler name="default" spec="adreno.cspec" id="default"/>
+  </language>
+
+  <language processor="Adreno"
+           endian="little"
+           size="32"
+           variant="A6xx"
+           version="0.1"
+           slafile="adreno_a6xx.sla"
+           processorspec="adreno.pspec"
+           id="Adreno:LE:32:A6xx">
+    <description>Qualcomm Adreno A6xx (Adreno 600 series; Snapdragon 855/865/8 Gen 1/2)</description>
+    <compiler name="default" spec="adreno.cspec" id="default"/>
+  </language>
+
+  <language processor="Adreno"
+           endian="little"
+           size="32"
+           variant="A7xx"
+           version="0.1"
+           slafile="adreno_a7xx.sla"
+           processorspec="adreno.pspec"
+           id="Adreno:LE:32:A7xx">
+    <description>Qualcomm Adreno A7xx (Adreno 700 series; Snapdragon 8 Gen 3+)</description>
+    <compiler name="default" spec="adreno.cspec" id="default"/>
+  </language>
+
+  <language processor="Adreno"
+           endian="little"
+           size="32"
+           variant="A8xx"
+           version="0.1"
+           slafile="adreno_a8xx.sla"
+           processorspec="adreno.pspec"
+           id="Adreno:LE:32:A8xx">
+    <description>Qualcomm Adreno A8xx (Adreno 800 series; newest generation)</description>
+    <compiler name="default" spec="adreno.cspec" id="default"/>
+  </language>
+
+</language_definitions>

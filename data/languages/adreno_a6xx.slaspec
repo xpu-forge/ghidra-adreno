@@ -1,0 +1,17 @@
+# ============================================================================
+# Qualcomm Adreno A6xx — SLEIGH specification (skeleton)
+#
+# Status: PLACEHOLDER. A6xx is the most prevalent generation in the wild
+# (Snapdragon 855 / 865 / 8 Gen 1 / 8 Gen 2) and is the best-covered target
+# in Freedreno's ir3 — start here when filling in real encoding tables.
+# ============================================================================
+
+@include "adreno_base.sinc"
+
+define token instr32(32)
+    instr_lo = (0,31)
+;
+
+:unk_instr  instr_lo  is instr_lo {
+    AdrenoCat0();
+}
