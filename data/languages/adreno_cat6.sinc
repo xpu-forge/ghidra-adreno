@@ -1,0 +1,13 @@
+# ============================================================================
+# Adreno cat6 -- memory (load/store, atomics, shared/local/global).
+#
+# Status: PLACEHOLDER. cat6 covers ldg/stg/ldl/stl/ldib/stib and the
+# atomic.* family. Address-space tagging in the constructors will let
+# Ghidra route accesses to the `global`/`shared`/`private`/`constants`
+# address spaces declared in adreno_base.sinc.
+# ============================================================================
+
+:cat6_unk is cat=0b110
+{
+    AdrenoCat6();
+}

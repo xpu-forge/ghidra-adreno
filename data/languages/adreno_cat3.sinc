@@ -1,0 +1,10 @@
+# ============================================================================
+# Adreno cat3 -- ternary ALU (3-source: MAD / SEL / SHLG).
+#
+# Status: PLACEHOLDER. To be populated from src/freedreno/isa/ir3-cat3.xml.
+# ============================================================================
+
+:cat3_unk is cat=0b011
+{
+    AdrenoCat3();
+}

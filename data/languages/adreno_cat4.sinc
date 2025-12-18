@@ -1,0 +1,13 @@
+# ============================================================================
+# Adreno cat4 -- comparisons / mask ops (cmps, cmpv, sel-style).
+#
+# Status: PLACEHOLDER. To be populated from src/freedreno/isa/ir3-cat4.xml.
+# Note: on some Freedreno write-ups cat4 is documented as "SFU" (rcp/rsq/
+# log2/exp2/sin/cos/sqrt); on current Mesa main these live in cat4 along
+# with comparisons. Treat the two views as equivalent.
+# ============================================================================
+
+:cat4_unk is cat=0b100
+{
+    AdrenoCat4();
+}

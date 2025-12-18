@@ -1,0 +1,12 @@
+# ============================================================================
+# Adreno cat7 -- barriers / cache flush / fence (A6xx and later).
+#
+# Status: PLACEHOLDER. cat7 was introduced on newer parts to make the
+# barrier / fence vocabulary explicit (previously folded into cat0 sync
+# flags). Encoding to be transcribed from src/freedreno/isa/ir3-cat7.xml.
+# ============================================================================
+
+:cat7_unk is cat=0b111
+{
+    AdrenoCat7();
+}

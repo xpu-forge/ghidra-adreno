@@ -1,0 +1,8 @@
+# ============================================================================
+# Adreno misc -- per-generation shims and shared helpers that don't fit
+# cleanly into one of the cat0..cat7 topic files.
+#
+# Status: EMPTY for M1. Reserved for cross-category constructors (e.g.
+# `nop` aliases used by older generations) and for slaspec-level helpers
+# that are easier to keep out of the cat-N files.
+# ============================================================================

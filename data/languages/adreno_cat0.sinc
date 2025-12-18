@@ -1,0 +1,238 @@
+# ============================================================================
+# Adreno cat0 -- control flow / sync / nop
+#
+# M1 family for ghidra-adreno. Encoding transcribed from
+# src/freedreno/isa/ir3-cat0.xml in Mesa.
+#
+# Cat0 field layout (from ir3-cat0.xml):
+#   [63:61] = 000               cat selector
+#   [60]    SY                  sync wait flag
+#   [59]    JP                  jump-point flag
+#   [55:58] OPC                 4-bit opcode (low)
+#   [52:54] / [49:51]           OPC_HI / src0-related bits
+#                               -- the OPC_HI bit at position 51 selects
+#                               between two opcode groups (0 vs 1).
+#                                 group 0: nop=0000 br=0001 jump=0010
+#                                          call=0011 ret=0100 kill=0101
+#                                          end=0110 emit=0111 cut=1000
+#                                          chmask=1001 chsh=1010 flow_rev=1011
+#                                 group 1: bkt=0000 stp=...  shps=0111
+#                                          shpe=1000  getlast=0100 getone=0101
+#                                          predt=1101 predf=1110 prede=1111
+#   [48]    EQ                  eq flag (used by 0-src opcodes)
+#   [44]    SS                  scalar-sync flag
+#   [40:42] REPEAT              (rpt) field
+#   [37:39] BRTYPE              branch sub-type (br/bany/ball/brao/braa)
+#   [32:36] INDEX               (for brac); padding for everything else
+#   [0:31]  IMMED               signed branch/jump immediate (instr units)
+#
+# Predicate-source layout:
+#   [52]    INV1                invert source-1 condition
+#   [53:54] COMP1               p0 component for source 1
+#   [45]    INV2                invert source-2 condition (2-src branches)
+#   [46:47] COMP2               p0 component for source 2
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Zero-source cat0 instructions (group 0).
+# Pattern: cat=000, OPC_HI bit-51 = 0, OPC group-0 codes.
+# These have all source/index/repeat fields fixed to 0.
+# ----------------------------------------------------------------------------
+
+# nop -- OPC=0000, group 0
+:nop is cat=0b000 & opc_hi=0b000 & opc_lo=0b0000 & sy_flag=0 & jp_flag=0
+{
+    AdrenoNop();
+}
+
+:"(sy)nop" is cat=0b000 & opc_hi=0b000 & opc_lo=0b0000 & sy_flag=1 & jp_flag=0
+{
+    AdrenoSync();
+    AdrenoNop();
+}
+
+# end -- OPC=0110, group 0. Terminates the shader.
+:end is cat=0b000 & opc_hi=0b000 & opc_lo=0b0110
+{
+    AdrenoEnd();
+    return [lr];
+}
+
+# ret -- OPC=0100, group 0. Pops shader-internal return.
+:ret is cat=0b000 & opc_hi=0b000 & opc_lo=0b0100
+{
+    return [lr];
+}
+
+# emit -- OPC=0111, group 0. GS vertex emit.
+:emit is cat=0b000 & opc_hi=0b000 & opc_lo=0b0111
+{
+    AdrenoEmit();
+}
+
+# cut -- OPC=1000, group 0. GS primitive cut.
+:cut is cat=0b000 & opc_hi=0b000 & opc_lo=0b1000
+{
+    AdrenoCut();
+}
+
+# chmask -- OPC=1001, group 0.
+:chmask is cat=0b000 & opc_hi=0b000 & opc_lo=0b1001
+{
+    AdrenoChMask();
+}
+
+# chsh -- OPC=1010, group 0.
+:chsh is cat=0b000 & opc_hi=0b000 & opc_lo=0b1010
+{
+    AdrenoChSh();
+}
+
+# flow_rev -- OPC=1011, group 0.
+:flow_rev is cat=0b000 & opc_hi=0b000 & opc_lo=0b1011
+{
+    AdrenoFlowRev();
+}
+
+# ----------------------------------------------------------------------------
+# Zero-source cat0 instructions (group 1, opc_hi bit 51 set).
+# ----------------------------------------------------------------------------
+
+# shpe -- shader-prologue end. group 1, OPC=1000.
+:shpe is cat=0b000 & opc_hi=0b001 & opc_lo=0b1000
+{
+    AdrenoShpe();
+}
+
+# predt -- enter predicated-true region. group 1, OPC=1101.
+:predt is cat=0b000 & opc_hi=0b001 & opc_lo=0b1101
+{
+    AdrenoPredT();
+}
+
+# predf -- enter predicated-false region. group 1, OPC=1110.
+:predf is cat=0b000 & opc_hi=0b001 & opc_lo=0b1110
+{
+    AdrenoPredF();
+}
+
+# prede -- exit predicated region. group 1, OPC=1111.
+:prede is cat=0b000 & opc_hi=0b001 & opc_lo=0b1111
+{
+    AdrenoPredE();
+}
+
+# ----------------------------------------------------------------------------
+# One-source cat0: kill <p0.c>. group 0, OPC=0101.
+# Discards the current fiber if the predicate lane is true (or its inverse).
+# ----------------------------------------------------------------------------
+:kill Pred1 is cat=0b000 & opc_hi=0b000 & opc_lo=0b0101 & Pred1
+{
+    AdrenoKill();
+}
+
+# ----------------------------------------------------------------------------
+# Immediate-target cat0: jump #imm, call #imm. group 0.
+# IMMED is a signed 32-bit count of 8-byte instruction slots.
+# ----------------------------------------------------------------------------
+
+# jump -- OPC=0010, group 0. Unconditional relative branch.
+:jump BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0010 & BrTarget
+{
+    goto BrTarget;
+}
+
+# call -- OPC=0011, group 0. Shader-internal call.
+:call BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0011 & BrTarget
+{
+    call BrTarget;
+}
+
+# bkt -- OPC=0000, group 1. "branch kernel-thread" used as a tail jump.
+:bkt BrTarget is cat=0b000 & opc_hi=0b001 & opc_lo=0b0000 & BrTarget
+{
+    goto BrTarget;
+}
+
+# getone -- OPC=0101, group 1. Branch for first active fiber.
+:getone BrTarget is cat=0b000 & opc_hi=0b001 & opc_lo=0b0101 & BrTarget
+{
+    AdrenoGetOne();
+    goto BrTarget;
+}
+
+# shps -- OPC=0111, group 1. Shader-prologue start, also takes an offset.
+:shps BrTarget is cat=0b000 & opc_hi=0b001 & opc_lo=0b0111 & BrTarget
+{
+    AdrenoShps();
+    goto BrTarget;
+}
+
+# getlast -- OPC=0100, group 1 (A6xx+). Branch for last active fiber.
+:getlast BrTarget is cat=0b000 & opc_hi=0b001 & opc_lo=0b0100 & BrTarget
+{
+    AdrenoGetLast();
+    goto BrTarget;
+}
+
+# ----------------------------------------------------------------------------
+# Conditional branches (group 0, OPC=0001), distinguished by BRTYPE.
+# br        -- BRTYPE=000  -- if p0.c then goto target
+# bany      -- BRTYPE=100  -- if any-lane p0.c then goto target
+# ball      -- BRTYPE=101  -- if all-lanes p0.c then goto target
+# brao      -- BRTYPE=001  -- (p0.c1 || p0.c2) ? branch
+# braa      -- BRTYPE=010  -- (p0.c1 && p0.c2) ? branch
+# brac      -- BRTYPE=011  -- branch on counter index INDEX (no predicate)
+# brax      -- BRTYPE=110  -- branch on external condition (no predicate)
+# ----------------------------------------------------------------------------
+
+# br p0.<c>, #imm
+:br Pred1, BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0001
+                      & brtype=0b000 & Pred1 & BrTarget
+{
+    if (Pred1) goto BrTarget;
+}
+
+# bany p0.<c>, #imm  (branch if any active fiber sees predicate true)
+:bany Pred1, BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0001
+                        & brtype=0b100 & Pred1 & BrTarget
+{
+    if (Pred1) goto BrTarget;
+}
+
+# ball p0.<c>, #imm  (branch only if all active fibers see predicate true)
+:ball Pred1, BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0001
+                        & brtype=0b101 & Pred1 & BrTarget
+{
+    if (Pred1) goto BrTarget;
+}
+
+# brao p0.<c1>, p0.<c2>, #imm  (branch on OR of two predicates)
+:brao Pred1, Pred2, BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0001
+                                & brtype=0b001 & Pred1 & Pred2 & BrTarget
+{
+    local cond:1 = Pred1 | Pred2;
+    if (cond) goto BrTarget;
+}
+
+# braa p0.<c1>, p0.<c2>, #imm  (branch on AND of two predicates)
+:braa Pred1, Pred2, BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0001
+                                & brtype=0b010 & Pred1 & Pred2 & BrTarget
+{
+    local cond:1 = Pred1 & Pred2;
+    if (cond) goto BrTarget;
+}
+
+# brac.<index> #imm (index-based branch; no predicate operand)
+:brac BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0001
+                  & brtype=0b011 & BrTarget
+{
+    goto BrTarget;
+}
+
+# brax #imm (external-condition branch)
+:brax BrTarget is cat=0b000 & opc_hi=0b000 & opc_lo=0b0001
+                  & brtype=0b110 & BrTarget
+{
+    goto BrTarget;
+}

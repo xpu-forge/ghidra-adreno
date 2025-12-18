@@ -1,0 +1,15 @@
+# ============================================================================
+# Adreno cat1 -- mov / cov (type-conversion moves).
+#
+# Status: PLACEHOLDER. cat1 carries the bulk of register-to-register moves
+# and the cov.<srcType>.<dstType> type-conversion family. Encoding to be
+# transcribed from src/freedreno/isa/ir3-cat1.xml in a future milestone.
+# ============================================================================
+
+# Stub: a cat=1 word with no further decode falls back to a generic
+# AdrenoCat1 pcodeop. Slaspecs that don't yet pull in a richer cat1
+# table get this fallback so the disassembler keeps advancing.
+:cat1_unk is cat=0b001
+{
+    AdrenoCat1();
+}

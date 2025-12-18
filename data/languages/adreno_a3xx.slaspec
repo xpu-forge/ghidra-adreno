@@ -1,23 +1,20 @@
 # ============================================================================
-# Qualcomm Adreno A3xx — SLEIGH specification (skeleton)
+# Qualcomm Adreno A3xx -- SLEIGH specification
 #
-# Status: PLACEHOLDER. Compiles to a runnable .sla but decodes nothing
-# meaningful yet. Real instruction tables must be derived from Freedreno
-# ir3's `src/freedreno/isa/*.xml` and `src/freedreno/ir3/disasm.c`.
-#
-# A3xx is the earliest generation supported by Freedreno's ir3 path. Many
-# cat-N sub-opcodes that exist on later generations are absent here.
+# Status: cat0 inherits from the shared topic file; other categories remain
+# placeholder. A3xx is the earliest generation supported by Freedreno's ir3
+# path; many cat-N sub-opcodes that exist on later generations are absent
+# here. Branch immediates on A3xx are only 16-bit -- the shared cat0 table
+# uses a 32-bit field; the high bits are zero on A3xx encodings.
 # ============================================================================
 
 @include "adreno_base.sinc"
-
-# Placeholder 32-bit instruction token. ir3 instructions are 64-bit (a high
-# half and a low half); modeling as two 32-bit chunks here is a deliberate
-# simplification until real encodings land.
-define token instr32(32)
-    instr_lo = (0,31)
-;
-
-:unk_instr  instr_lo  is instr_lo {
-    AdrenoCat0();
-}
+@include "adreno_cat0.sinc"
+@include "adreno_cat1.sinc"
+@include "adreno_cat2.sinc"
+@include "adreno_cat3.sinc"
+@include "adreno_cat4.sinc"
+@include "adreno_cat5.sinc"
+@include "adreno_cat6.sinc"
+@include "adreno_cat7.sinc"
+@include "adreno_misc.sinc"

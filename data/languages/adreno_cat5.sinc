@@ -1,0 +1,12 @@
+# ============================================================================
+# Adreno cat5 -- texture / sampler (sam, isam, getsize, getinfo...).
+#
+# Status: PLACEHOLDER. cat5 instructions consume sampler+texture descriptor
+# handles, not raw memory addresses. Encoding to be transcribed from
+# src/freedreno/isa/ir3-cat5.xml in a future milestone.
+# ============================================================================
+
+:cat5_unk is cat=0b101
+{
+    AdrenoCat5();
+}

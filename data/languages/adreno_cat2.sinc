@@ -1,0 +1,12 @@
+# ============================================================================
+# Adreno cat2 -- binary ALU (integer + float).
+#
+# Status: PLACEHOLDER. cat2 covers add/sub/mul/and/or/xor/min/max for int
+# and float (both full and half precision). Encoding to be transcribed
+# from src/freedreno/isa/ir3-cat2.xml in a future milestone.
+# ============================================================================
+
+:cat2_unk is cat=0b010
+{
+    AdrenoCat2();
+}

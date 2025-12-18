@@ -1,17 +1,23 @@
 # ============================================================================
-# Qualcomm Adreno A6xx — SLEIGH specification (skeleton)
+# Qualcomm Adreno A6xx -- SLEIGH specification
 #
-# Status: PLACEHOLDER. A6xx is the most prevalent generation in the wild
-# (Snapdragon 855 / 865 / 8 Gen 1 / 8 Gen 2) and is the best-covered target
-# in Freedreno's ir3 — start here when filling in real encoding tables.
+# Status: M1 (cat0 control flow) complete. A6xx is the most prevalent
+# generation in the wild (Snapdragon 855 / 865 / 8 Gen 1 / 8 Gen 2) and is
+# the best-covered target in Freedreno's ir3 -- this is the home of the
+# Phase 2 M1 work.
+#
+# Per-generation overrides for A6xx (e.g. getlast, cat7 enabled) live in
+# adreno_a6xx.sinc when needed. For M1 the cat0 table already gates
+# getlast on the A6xx opcode group, so no overrides are required yet.
 # ============================================================================
 
 @include "adreno_base.sinc"
-
-define token instr32(32)
-    instr_lo = (0,31)
-;
-
-:unk_instr  instr_lo  is instr_lo {
-    AdrenoCat0();
-}
+@include "adreno_cat0.sinc"
+@include "adreno_cat1.sinc"
+@include "adreno_cat2.sinc"
+@include "adreno_cat3.sinc"
+@include "adreno_cat4.sinc"
+@include "adreno_cat5.sinc"
+@include "adreno_cat6.sinc"
+@include "adreno_cat7.sinc"
+@include "adreno_misc.sinc"

@@ -1,16 +1,19 @@
 # ============================================================================
-# Qualcomm Adreno A4xx — SLEIGH specification (skeleton)
+# Qualcomm Adreno A4xx -- SLEIGH specification
 #
-# Status: PLACEHOLDER. A4xx is a refinement of the A3xx shader core; in
-# Freedreno's ir3 most cat-N opcodes carry over with small per-gen tweaks.
+# Status: cat0 inherits from the shared topic file; other categories remain
+# placeholder. A4xx is a refinement of the A3xx shader core; in Freedreno's
+# ir3 most cat-N opcodes carry over with small per-gen tweaks. Branch
+# immediates on A4xx are 20-bit; the shared cat0 table uses a 32-bit field.
 # ============================================================================
 
 @include "adreno_base.sinc"
-
-define token instr32(32)
-    instr_lo = (0,31)
-;
-
-:unk_instr  instr_lo  is instr_lo {
-    AdrenoCat0();
-}
+@include "adreno_cat0.sinc"
+@include "adreno_cat1.sinc"
+@include "adreno_cat2.sinc"
+@include "adreno_cat3.sinc"
+@include "adreno_cat4.sinc"
+@include "adreno_cat5.sinc"
+@include "adreno_cat6.sinc"
+@include "adreno_cat7.sinc"
+@include "adreno_misc.sinc"

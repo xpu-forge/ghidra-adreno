@@ -1,17 +1,19 @@
 # ============================================================================
-# Qualcomm Adreno A8xx — SLEIGH specification (skeleton)
+# Qualcomm Adreno A8xx -- SLEIGH specification
 #
-# Status: PLACEHOLDER. A8xx is the newest generation; Freedreno coverage is
-# the most incomplete here. Encoding details are largely TBD and should be
+# Status: cat0 inherits from the shared topic file; other categories remain
+# placeholder. A8xx is the newest generation; Freedreno coverage is the
+# most incomplete here. Encoding details are largely TBD and should be
 # filled in as the ir3 XML and disassembler gain A8xx support.
 # ============================================================================
 
 @include "adreno_base.sinc"
-
-define token instr32(32)
-    instr_lo = (0,31)
-;
-
-:unk_instr  instr_lo  is instr_lo {
-    AdrenoCat0();
-}
+@include "adreno_cat0.sinc"
+@include "adreno_cat1.sinc"
+@include "adreno_cat2.sinc"
+@include "adreno_cat3.sinc"
+@include "adreno_cat4.sinc"
+@include "adreno_cat5.sinc"
+@include "adreno_cat6.sinc"
+@include "adreno_cat7.sinc"
+@include "adreno_misc.sinc"

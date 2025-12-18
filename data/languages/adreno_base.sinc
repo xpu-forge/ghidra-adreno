@@ -1,50 +1,40 @@
 # ============================================================================
-# Qualcomm Adreno GPU — Base Sleigh definitions
+# Qualcomm Adreno GPU - Base Sleigh definitions
 # (shared across A3xx/A4xx/A5xx/A6xx/A7xx/A8xx variants)
 #
-# Status: SKELETON. The Adreno shader ISA is proprietary; this file defines
-# structural scaffolding (address spaces, register sets, predicate plumbing,
-# category-opcode pcodeops) so per-generation slaspecs have a common
-# foundation.
+# Status: SCAFFOLD + M1 (cat0 control flow on A6xx).
 #
-# Canonical public reference: the Freedreno driver in Mesa.
-#   - IR + scheduler:   src/freedreno/ir3/
-#   - Encoding tables:  src/freedreno/isa/*.xml
-#   - Disassembler:     src/freedreno/ir3/disasm.c
-# Anything below that conflicts with what Freedreno does should be treated
-# as wrong and updated.
+# The Adreno shader ISA is proprietary; the canonical public reference is
+# the Freedreno (Mesa) driver, specifically the machine-readable encoding
+# XML under src/freedreno/isa/ and the assembler / disassembler under
+# src/freedreno/ir3. Encoding bits in the cat0 constructors below were
+# transcribed from src/freedreno/isa/ir3-cat0.xml.
+# See docs/ENCODING.md and docs/REFERENCES.md.
 #
-# What is publicly known and informs this scaffold:
-#   - Adreno's shader core is a unified, predicated, scalar+vector design
-#     used for vertex, fragment, geometry, tessellation, and compute stages.
-#   - Instructions are grouped into categories cat0..cat6 (with cat7 added
-#     on newer parts). Each category has its own sub-opcode field layout:
-#         cat0  control flow / sync / nop
-#         cat1  mov / cov (type conversions)
-#         cat2  integer + float ALU
-#         cat3  three-source MAD / SEL / SHLG
-#         cat4  special-function unit (rcp, rsq, log2, exp2, sin, cos, sqrt)
-#         cat5  texture / sample (with sampler+texture descriptors)
-#         cat6  memory (load/store, atomics, shared/local/global)
-#         cat7  barriers / cache flush / fence (newer generations)
+# Architectural summary (publicly known via Freedreno):
+#   - ir3 instructions are 64 bits (one word).
+#   - Bits [63:61] select the category cat0..cat7.
+#       cat0  control flow / sync / nop
+#       cat1  mov / cov  (type conversions)
+#       cat2  binary ALU (int+float)
+#       cat3  ternary    (MAD / SEL / SHLG)
+#       cat4  comparisons (cmps, cmpv, sel)
+#       cat5  texture / sampler (with sampler+texture descriptors)
+#       cat6  memory (load/store, atomics, shared/local/global)
+#       cat7  barriers / cache flush / fence
 #   - Registers are exposed as full (32-bit) r0..r63 AND as half-register
-#     sub-components r0.x / r0.y / r0.z / r0.w (each 16-bit) — instructions
-#     mix both granularities freely (used for FP16 / int16 paths).
-#   - Predicate registers p0.x..p0.w gate per-lane execution; most
-#     instructions can be predicated. The `(rpt)` / `(ss)` / `(sy)` /
-#     `(jp)` instruction flags appear as encoding bits, not separate
-#     opcodes.
-#
-# What is NOT public (treat as PLACEHOLDER until cross-checked against
-# Freedreno ir3):
-#   - Exact full-instruction word layout per generation
-#   - Per-gen extensions to the cat-N sub-opcode space
-#   - Half vs full register file aliasing semantics
-#   - Constant-file / immediate encoding details
+#     sub-components r0.x / r0.y / r0.z / r0.w (each 16-bit) -- instructions
+#     mix both granularities freely (FP16 / int16 paths).
+#   - Predicate register p0 has 4 lanes (p0.x..p0.w); cat0 branches read
+#     them via the COMP1/COMP2 swizzle field.
+#   - Top-level instruction flags appear as encoding bits, not opcodes:
+#       SY (sync wait), SS (scalar sync), JP (jump-point), REPEAT (rpt).
 # ============================================================================
 
 # ----------------------------------------------------------------------------
-# Endianness / alignment
+# Endianness / alignment.
+# ir3 instructions are 64-bit (8 bytes); we align on 4 bytes here for
+# Ghidra's byte-addressable view, but the instruction token below is 64b.
 # ----------------------------------------------------------------------------
 define endian=little;
 define alignment=4;
@@ -62,7 +52,7 @@ define space constants type=ram_space size=4;
 define space shared    type=ram_space size=4;
 define space private   type=ram_space size=4;
 define space texture   type=ram_space size=4;
-define space register  type=ram_space size=4;
+define space register  type=register_space size=4;
 
 # ----------------------------------------------------------------------------
 # Control registers
@@ -73,7 +63,6 @@ define register offset=0x0000 size=4 [
 
 # ----------------------------------------------------------------------------
 # Full 32-bit GPRs r0..r63.
-#
 # In Freedreno ir3, the same register file is addressed at half (16-bit)
 # granularity as r0.x / r0.y / r0.z / r0.w (and similarly for r1..r63),
 # giving 256 half registers. The half-register view is declared below as
@@ -92,11 +81,8 @@ define register offset=0x0100 size=4 [
 ];
 
 # Half-register sub-components, overlapping the full r0..r63 file.
-# r0 (offset 0x0100, 4 bytes) is composed of r0_x (0x0100) r0_y (0x0102)
-# r0_z is the upper half of the next full reg? No — in ir3 the .x/.y/.z/.w
-# convention names the four 16-bit lanes WITHIN the 64-bit "full + adjacent"
-# pair. Modeling here as a flat 16-bit overlay across the same 256-byte
-# window; per-generation slaspecs should refine.
+# Modeled here as a flat 16-bit overlay across the same 256-byte window;
+# per-generation slaspecs may refine.
 define register offset=0x0100 size=2 [
     r0_x  r0_y  r1_x  r1_y  r2_x  r2_y  r3_x  r3_y
     r4_x  r4_y  r5_x  r5_y  r6_x  r6_y  r7_x  r7_y
@@ -117,7 +103,7 @@ define register offset=0x0100 size=2 [
 ];
 
 # ----------------------------------------------------------------------------
-# Predicate registers (1-bit lanes p0.x..p0.w in ir3).
+# Predicate register p0 (1-bit lanes p0.x..p0.w in ir3).
 # ----------------------------------------------------------------------------
 define register offset=0x0400 size=1 [
     p0_x p0_y p0_z p0_w
@@ -138,9 +124,9 @@ define context contextreg
 ;
 
 # ----------------------------------------------------------------------------
-# Pcodeops representing semantics that cannot be modeled inline at this
-# scaffold stage. Per-generation slaspecs should refine these into real
-# constructors as encodings are recovered from Freedreno's `ir3`.
+# Pcodeops representing semantics that cannot yet be modeled inline.
+# Per-generation slaspecs should refine these into real constructors as
+# encodings are recovered from Freedreno's `ir3`.
 # ----------------------------------------------------------------------------
 define pcodeop AdrenoVecOp;        # generic vector ALU op
 define pcodeop AdrenoTexSample;    # cat5 texture sample (descriptor-driven)
@@ -151,10 +137,89 @@ define pcodeop AdrenoCat0;         # control flow / sync / nop (br, jump, end, k
 define pcodeop AdrenoCat1;         # mov / cov (type conversion)
 define pcodeop AdrenoCat2;         # int+float ALU (add, mul, cmps, etc.)
 define pcodeop AdrenoCat3;         # 3-source MAD / SEL / SHLG
-define pcodeop AdrenoCat4;         # SFU (rcp, rsq, log2, exp2, sin, cos, sqrt)
+define pcodeop AdrenoCat4;         # comparisons (cmps, cmpv, sel)
 define pcodeop AdrenoCat5;         # texture (sam, isam, getsize, getinfo...)
 define pcodeop AdrenoCat6;         # memory (ldg, stg, ldl, stl, atomic.*)
-
-# Newer ir3 also defines cat7 (barriers/fences) — declared here for forward
-# compatibility; A6xx+ slaspecs should use it.
 define pcodeop AdrenoCat7;         # barriers / cache flush / fence
+
+# Side-effect pcodeops for cat0 control-flow semantics modeled in M1.
+define pcodeop AdrenoEnd;          # end of shader
+define pcodeop AdrenoKill;         # kill fiber (helper-pixel discard)
+define pcodeop AdrenoNop;          # explicit no-op (kept for analyzer hints)
+define pcodeop AdrenoEmit;         # geometry-shader vertex emit
+define pcodeop AdrenoCut;          # geometry-shader primitive cut
+define pcodeop AdrenoChMask;       # channel-mask update
+define pcodeop AdrenoChSh;         # channel shuffle
+define pcodeop AdrenoFlowRev;      # reverse flow
+define pcodeop AdrenoShpe;         # shader-prologue end
+define pcodeop AdrenoShps;         # shader-prologue start
+define pcodeop AdrenoPredT;        # enter predicated-true region
+define pcodeop AdrenoPredF;        # enter predicated-false region
+define pcodeop AdrenoPredE;        # exit predicated region
+define pcodeop AdrenoGetOne;       # branch for first active fiber in cluster
+define pcodeop AdrenoGetLast;      # branch for last active fiber in cluster
+define pcodeop AdrenoSync;         # (sy)/(ss) wait barrier (encoding flag)
+
+# ----------------------------------------------------------------------------
+# Instruction token. ir3 is a single 64-bit word per instruction.
+# Field positions are taken from src/freedreno/isa/ir3-cat0.xml and
+# ir3.xml. Bits not used by cat0 are still declared here so per-topic
+# .sinc files can reference them when later cats are added.
+# ----------------------------------------------------------------------------
+define token instr64(64)
+    # Cat-selector (top 3 bits): 000=cat0, 001=cat1, ... 111=cat7
+    cat            = (61, 63)
+
+    # Top-level flags shared across categories.
+    sy_flag        = (60, 60)   # (sy) sync wait
+    jp_flag        = (59, 59)   # (jp) jump point
+    ss_flag        = (44, 44)   # (ss) scalar sync
+
+    # cat0 opcode is split across two ranges: OPC_HI [49:51] + OPC [55:58].
+    opc_lo         = (55, 58)
+    opc_hi         = (49, 51)
+
+    # cat0 branch-type field (used by br/bany/ball/brao/braa/brac/brax).
+    brtype         = (37, 39)
+
+    # cat0 (eq) flag and zero-source body bits.
+    eq_flag        = (48, 48)
+    eolm_flag      = (32, 32)
+    eogm_flag      = (33, 33)
+    eostsc_flag    = (34, 34)
+
+    # cat0 REPEAT count -- (rpt) instruction flag.
+    rpt_field      = (40, 42)
+
+    # cat0 predicate-source 1 component + invert (for kill, br, etc.).
+    inv1_field     = (52, 52)
+    comp1_field    = (53, 54)
+
+    # cat0 predicate-source 2 component + invert (for brao/braa).
+    inv2_field     = (45, 45)
+    comp2_field    = (46, 47)
+
+    # cat0 immediate target offset (signed; in 64-bit instruction units).
+    # NOTE: on a3xx this is only 16b, a4xx 20b, a5xx+ 32b. We model the
+    # widest form here; narrower gens treat the high bits as zero.
+    immed_field    = (0, 31)
+    immed_signed   = (0, 31) signed
+;
+
+# Predicate-source operand reused across cat0 1-src / 2-src constructors.
+# p0_swiz_src1 / p0_swiz_src2 map (inv,comp) -> "p0.<lane>" or "!p0.<lane>".
+attach variables [ comp1_field ] [ p0_x p0_y p0_z p0_w ];
+attach variables [ comp2_field ] [ p0_x p0_y p0_z p0_w ];
+
+# Branch-target operand. ir3 immediates are signed 32-bit "instruction units"
+# (each instruction is 8 bytes), so the physical byte offset is immed << 3.
+# Computed relative to inst_next (end-of-current-instruction PC).
+BrTarget: reloc is immed_signed [ reloc = inst_next + (immed_signed * 8); ] {
+    export *:4 reloc;
+}
+
+# Predicate-source display helpers (no semantic effect; used in disassembly).
+Pred1: comp1_field        is inv1_field=0 & comp1_field { export comp1_field; }
+Pred1: "!"^comp1_field    is inv1_field=1 & comp1_field { export comp1_field; }
+Pred2: comp2_field        is inv2_field=0 & comp2_field { export comp2_field; }
+Pred2: "!"^comp2_field    is inv2_field=1 & comp2_field { export comp2_field; }
