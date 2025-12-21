@@ -1,0 +1,27 @@
+opcode_hex,decimal,mnemonic,category,opc_hi_bit51,opc_lo,brtype,operands,description,source
+0x00,0,nop,cat0,0,0b0000,,,"No operation; also used to carry (eolm)/(eogm)/(eostsc) flags",ir3-cat0.xml#nop
+0x01,1,br,cat0,0,0b0001,0b000,"p0.<c>,#imm","Branch if predicate lane true",ir3-cat0.xml#br
+0x01,1,brao,cat0,0,0b0001,0b001,"p0.<c1>,p0.<c2>,#imm","Branch if (p0.c1 OR p0.c2)",ir3-cat0.xml#brao
+0x01,1,braa,cat0,0,0b0001,0b010,"p0.<c1>,p0.<c2>,#imm","Branch if (p0.c1 AND p0.c2)",ir3-cat0.xml#braa
+0x01,1,brac,cat0,0,0b0001,0b011,"#imm","Branch on counter index",ir3-cat0.xml#brac
+0x01,1,bany,cat0,0,0b0001,0b100,"p0.<c>,#imm","Branch if any-lane predicate true",ir3-cat0.xml#bany
+0x01,1,ball,cat0,0,0b0001,0b101,"p0.<c>,#imm","Branch if all-lanes predicate true",ir3-cat0.xml#ball
+0x01,1,brax,cat0,0,0b0001,0b110,"#imm","Branch on external condition",ir3-cat0.xml#brax
+0x02,2,jump,cat0,0,0b0010,,"#imm","Unconditional relative branch",ir3-cat0.xml#jump
+0x03,3,call,cat0,0,0b0011,,"#imm","Shader-internal call",ir3-cat0.xml#call
+0x04,4,ret,cat0,0,0b0100,,,"Return from call (sets PC <- LR)",ir3-cat0.xml#ret
+0x05,5,kill,cat0,0,0b0101,,"p0.<c>","Discard fiber when predicate true",ir3-cat0.xml#kill
+0x06,6,end,cat0,0,0b0110,,,"End of shader",ir3-cat0.xml#end
+0x07,7,emit,cat0,0,0b0111,,,"Geometry-shader vertex emit",ir3-cat0.xml#emit
+0x08,8,cut,cat0,0,0b1000,,,"Geometry-shader primitive cut",ir3-cat0.xml#cut
+0x09,9,chmask,cat0,0,0b1001,,,"Channel-mask update",ir3-cat0.xml#chmask
+0x0A,10,chsh,cat0,0,0b1010,,,"Channel shuffle",ir3-cat0.xml#chsh
+0x0B,11,flow_rev,cat0,0,0b1011,,,"Reverse flow",ir3-cat0.xml#flow_rev
+0x10,16,bkt,cat0,1,0b0000,,"#imm","Branch to kernel-thread (tail jump)",ir3-cat0.xml#bkt
+0x14,20,getlast,cat0,1,0b0100,,"#imm","Branch for last active fiber in cluster (A6xx+)",ir3-cat0.xml#getlast
+0x15,21,getone,cat0,1,0b0101,,"#imm","Branch for first active fiber in cluster",ir3-cat0.xml#getone
+0x17,23,shps,cat0,1,0b0111,,"#imm","Shader-prologue start",ir3-cat0.xml#shps
+0x18,24,shpe,cat0,1,0b1000,,,"Shader-prologue end",ir3-cat0.xml#shpe
+0x1D,29,predt,cat0,1,0b1101,,,"Enter predicated-true execution",ir3-cat0.xml#predt
+0x1E,30,predf,cat0,1,0b1110,,,"Enter predicated-false execution",ir3-cat0.xml#predf
+0x1F,31,prede,cat0,1,0b1111,,,"Exit predicated execution",ir3-cat0.xml#prede
