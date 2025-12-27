@@ -42,7 +42,7 @@ cat sbom.json | python3 -m json.tool
 Builds can be reproduced from source:
 
 ```bash
-git clone https://github.com/cwright7101/ghidra-adreno.git
+git clone https://github.com/xpu-forge/ghidra-adreno.git
 cd ghidra-adreno
 export GHIDRA_INSTALL_DIR=/path/to/ghidra_12.0.4_PUBLIC
 gradle buildExtension
