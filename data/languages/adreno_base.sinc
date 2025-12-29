@@ -204,6 +204,72 @@ define token instr64(64)
     # widest form here; narrower gens treat the high bits as zero.
     immed_field    = (0, 31)
     immed_signed   = (0, 31) signed
+
+    # ------------------------------------------------------------------
+    # cat1 / cat2 fields (transcribed from ir3-cat1.xml and ir3-cat2.xml).
+    # ------------------------------------------------------------------
+
+    # cat1 OPC sub-selector at [57:58]:
+    #   00 -> mov / cov / mova / mova1
+    #   10 -> swz / gat / sct (multi-src parallel moves)
+    #   11 -> movmsk
+    c1_opc         = (57, 58)
+
+    # cat1 destination register (full GPR addr).
+    c1_dst         = (32, 39)
+
+    # cat1 type fields (8 codes: f16,f32,u16,u32,s16,s32,u8,s8).
+    c1_dst_type    = (46, 48)
+    c1_src_type    = (50, 52)
+
+    # cat1 source-form selector at [53:54]:
+    #   00 -> GPR  (SRC at [7:0])
+    #   01 -> CONST (SRC at [10:0])
+    #   10 -> IMMED (SRC at [31:0])
+    c1_src_kind    = (53, 54)
+
+    # cat1 source operand bit-ranges (overlap; selected by c1_src_kind).
+    c1_src_gpr     = (0, 7)
+    c1_src_const   = (0, 10)
+    c1_src_immed   = (0, 31)
+
+    # cat1 dst_rel toggle at bit 49 -- when set, DST is r<a0.x + OFFSET>.
+    c1_dst_rel     = (49, 49)
+
+    # cat1 round mode at [55:56].
+    c1_round       = (55, 56)
+
+    # cat1 misc flags
+    c1_dm_flag     = (42, 42)   # (sat)/(dm) saturation flag
+    c1_ul_flag     = (45, 45)   # (ul) update later
+    c1_src_r       = (43, 43)   # (r)/.u repeat / unsigned flag
+    c1_repeat      = (40, 41)   # (rptN) repeat count
+
+    # cat1 movmsk distinguishing bits ([57:58]=11, DST_TYPE/SRC_TYPE = u32).
+    c1_movmsk_marker_opc   = (57, 58)
+    c1_movmsk_marker_dst_t = (46, 48)
+    c1_movmsk_marker_src_t = (50, 52)
+
+    # cat2 sub-opcode at [53:58] (6 bits selects each cat2 instruction).
+    c2_opc         = (53, 58)
+
+    # cat2 destination GPR at [32:39].
+    c2_dst         = (32, 39)
+
+    # cat2 source 1 / source 2 at [0:15] / [16:31].
+    c2_src1        = (0, 15)
+    c2_src2        = (16, 31)
+
+    # cat2 misc flags.
+    c2_repeat      = (40, 41)
+    c2_sat_flag    = (42, 42)
+    c2_src1_r      = (43, 43)
+    c2_ul_flag     = (45, 45)
+    c2_dst_conv    = (46, 46)
+    c2_ei_flag     = (47, 47)
+    c2_cond        = (48, 50)
+    c2_src2_r      = (51, 51)
+    c2_full_flag   = (52, 52)
 ;
 
 # Predicate-source operand reused across cat0 1-src / 2-src constructors.
@@ -223,3 +289,118 @@ Pred1: comp1_field        is inv1_field=0 & comp1_field { export comp1_field; }
 Pred1: "!"^comp1_field    is inv1_field=1 & comp1_field { export comp1_field; }
 Pred2: comp2_field        is inv2_field=0 & comp2_field { export comp2_field; }
 Pred2: "!"^comp2_field    is inv2_field=1 & comp2_field { export comp2_field; }
+
+# ----------------------------------------------------------------------------
+# cat1 / cat2 pcodeops (M2).
+# These wrap the real arithmetic/move semantics until per-register attach
+# tables on a flat 256-half-register file are added. The constructor still
+# carries the type information and operand bit-fields, so the disassembler
+# prints the canonical Mesa mnemonics; the pcodeops let downstream analysis
+# track effects without committing to a half/full register mapping yet.
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoMov;          # cat1 mov.<type><type>
+define pcodeop AdrenoCov;          # cat1 cov.<srcType><dstType>
+define pcodeop AdrenoMova;         # cat1 mova / mova1 (a0.x / a1.x writes)
+define pcodeop AdrenoMovMsk;       # cat1 movmsk.w<W>
+define pcodeop AdrenoAddF;         # cat2 add.f
+define pcodeop AdrenoAddU;         # cat2 add.u
+define pcodeop AdrenoAddS;         # cat2 add.s
+define pcodeop AdrenoSubU;         # cat2 sub.u
+define pcodeop AdrenoSubS;         # cat2 sub.s
+define pcodeop AdrenoMulF;         # cat2 mul.f
+define pcodeop AdrenoMulU24;       # cat2 mul.u24
+define pcodeop AdrenoMulS24;       # cat2 mul.s24
+define pcodeop AdrenoMullU;        # cat2 mull.u
+define pcodeop AdrenoMinF;
+define pcodeop AdrenoMaxF;
+define pcodeop AdrenoMinU;
+define pcodeop AdrenoMaxU;
+define pcodeop AdrenoMinS;
+define pcodeop AdrenoMaxS;
+define pcodeop AdrenoAndB;
+define pcodeop AdrenoOrB;
+define pcodeop AdrenoXorB;
+define pcodeop AdrenoNotB;
+define pcodeop AdrenoShlB;
+define pcodeop AdrenoShrB;
+define pcodeop AdrenoAshrB;
+define pcodeop AdrenoAbsNegF;
+define pcodeop AdrenoAbsNegS;
+define pcodeop AdrenoSignF;
+define pcodeop AdrenoFloorF;
+define pcodeop AdrenoCeilF;
+define pcodeop AdrenoTruncF;
+define pcodeop AdrenoRndneF;
+define pcodeop AdrenoRndazF;
+define pcodeop AdrenoBfrevB;
+define pcodeop AdrenoClzS;
+define pcodeop AdrenoClzB;
+define pcodeop AdrenoMgenB;
+define pcodeop AdrenoGetBitB;
+define pcodeop AdrenoSetrm;
+define pcodeop AdrenoCbitsB;
+define pcodeop AdrenoShb;
+define pcodeop AdrenoMsad;
+
+# ----------------------------------------------------------------------------
+# Type-code attached display name (ir3-common.xml #type enum).
+#   0=f16  1=f32  2=u16  3=u32  4=s16  5=s32  6=u8  7=s8
+# ----------------------------------------------------------------------------
+attach names [ c1_src_type c1_dst_type ]
+    [ "f16" "f32" "u16" "u32" "s16" "s32" "u8" "s8" ];
+
+# Cat1 destination GPR display ("r<n>" with the encoded raw byte index).
+# Per the XML, the 8-bit DST field has SWIZ in [1:0] and GPR in [7:2]; we
+# leave the byte-level address for clarity until a half-register file is
+# attached in a future per-generation refinement.
+#
+# All cat1/cat2 operand sub-tables export a uniform 4-byte value so the
+# semantic actions in the topic .sinc files compose cleanly (SLEIGH
+# requires matching operand widths in pcode arithmetic). The exported
+# value carries the encoded register number / immediate; downstream
+# analysis is handled via per-mnemonic pcodeops in the topic files.
+Cat1Dst: "r"^c1_dst is c1_dst
+{
+    local tmp:4 = 0;
+    tmp = tmp + c1_dst;
+    export tmp;
+}
+
+# Cat1 source operand sub-tables (selected by c1_src_kind).
+Cat1Src: "r"^c1_src_gpr is c1_src_kind=0b00 & c1_src_gpr
+{
+    local tmp:4 = 0;
+    tmp = tmp + c1_src_gpr;
+    export tmp;
+}
+Cat1Src: "c"^c1_src_const is c1_src_kind=0b01 & c1_src_const
+{
+    local tmp:4 = 0;
+    tmp = tmp + c1_src_const;
+    export tmp;
+}
+Cat1Src: c1_src_immed is c1_src_kind=0b10 & c1_src_immed
+{
+    local tmp:4 = c1_src_immed;
+    export tmp;
+}
+
+# Cat2 destination/source GPR display. Uniform 4-byte export.
+Cat2Dst: "r"^c2_dst is c2_dst
+{
+    local tmp:4 = 0;
+    tmp = tmp + c2_dst;
+    export tmp;
+}
+Cat2Src1: "r"^c2_src1 is c2_src1
+{
+    local tmp:4 = 0;
+    tmp = tmp + c2_src1;
+    export tmp;
+}
+Cat2Src2: "r"^c2_src2 is c2_src2
+{
+    local tmp:4 = 0;
+    tmp = tmp + c2_src2;
+    export tmp;
+}

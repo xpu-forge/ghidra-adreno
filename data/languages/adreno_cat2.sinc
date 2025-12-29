@@ -1,12 +1,358 @@
 # ============================================================================
-# Adreno cat2 -- binary ALU (integer + float).
+# Adreno cat2 -- binary ALU (integer + float), one- and two-source ALU.
 #
-# Status: PLACEHOLDER. cat2 covers add/sub/mul/and/or/xor/min/max for int
-# and float (both full and half precision). Encoding to be transcribed
-# from src/freedreno/isa/ir3-cat2.xml in a future milestone.
+# Status: M2 implementation. Encoding transcribed from
+# src/freedreno/isa/ir3-cat2.xml in Mesa.
+#
+# Cat2 instruction word layout (bits relative to the 64-bit ir3 instr):
+#   [63:61] = 010                  cat selector
+#   [60]    SY                     sync wait flag
+#   [59]    JP                     jump-point flag
+#   [53:58] OPC                    6-bit sub-opcode (one per cat2 mnemonic)
+#   [52]    FULL                   full-precision source toggle
+#   [51]    SRC2_R                 src2 (r)/repeat flag
+#   [48:50] COND                   condition code (cmp.* only)
+#   [47]    EI                     (ei) end-input flag
+#   [46]    DST_CONV               dst half/full conversion
+#   [45]    UL                     (ul) update-later flag
+#   [44]    SS                     (ss) scalar-sync flag
+#   [43]    SRC1_R                 src1 (r)/repeat flag
+#   [42]    SAT                    (sat) saturate flag
+#   [40:41] REPEAT                 (rptN) repeat count
+#   [32:39] DST                    destination register
+#   [16:31] SRC2                   16-bit multi-source operand 2
+#   [0:15]  SRC1                   16-bit multi-source operand 1
+#
+# Each cat2 mnemonic occupies a distinct 6-bit OPC value at [53:58];
+# see ir3-cat2.xml for the canonical table.
 # ============================================================================
 
-:cat2_unk is cat=0b010
+# ----------------------------------------------------------------------------
+# Float two-source binary ALU.
+# ----------------------------------------------------------------------------
+
+# add.f Rd, Rs1, Rs2   -- OPC=000000
+:"add.f" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b000000 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoAddF(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 + Cat2Src2;
+}
+
+# min.f Rd, Rs1, Rs2   -- OPC=000001
+:"min.f" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b000001 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMinF(Cat2Src1, Cat2Src2);
+}
+
+# max.f Rd, Rs1, Rs2   -- OPC=000010
+:"max.f" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b000010 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMaxF(Cat2Src1, Cat2Src2);
+}
+
+# mul.f Rd, Rs1, Rs2   -- OPC=000011
+:"mul.f" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b000011 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMulF(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 * Cat2Src2;
+}
+
+# ----------------------------------------------------------------------------
+# Float one-source unary ALU.
+# ----------------------------------------------------------------------------
+
+# sign.f Rd, Rs1       -- OPC=000100
+:"sign.f" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b000100 & Cat2Dst & Cat2Src1
+{
+    AdrenoSignF(Cat2Src1);
+}
+
+# absneg.f Rd, Rs1     -- OPC=000110
+:"absneg.f" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b000110 & Cat2Dst & Cat2Src1
+{
+    AdrenoAbsNegF(Cat2Src1);
+}
+
+# floor.f Rd, Rs1      -- OPC=001001
+:"floor.f" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b001001 & Cat2Dst & Cat2Src1
+{
+    AdrenoFloorF(Cat2Src1);
+}
+
+# ceil.f Rd, Rs1       -- OPC=001010
+:"ceil.f" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b001010 & Cat2Dst & Cat2Src1
+{
+    AdrenoCeilF(Cat2Src1);
+}
+
+# rndne.f Rd, Rs1      -- OPC=001011 (round to nearest even)
+:"rndne.f" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b001011 & Cat2Dst & Cat2Src1
+{
+    AdrenoRndneF(Cat2Src1);
+}
+
+# rndaz.f Rd, Rs1      -- OPC=001100 (round to away from zero)
+:"rndaz.f" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b001100 & Cat2Dst & Cat2Src1
+{
+    AdrenoRndazF(Cat2Src1);
+}
+
+# trunc.f Rd, Rs1      -- OPC=001101
+:"trunc.f" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b001101 & Cat2Dst & Cat2Src1
+{
+    AdrenoTruncF(Cat2Src1);
+}
+
+# ----------------------------------------------------------------------------
+# Integer two-source binary ALU.
+# ----------------------------------------------------------------------------
+
+# add.u Rd, Rs1, Rs2   -- OPC=010000
+:"add.u" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010000 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoAddU(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 + Cat2Src2;
+}
+
+# add.s Rd, Rs1, Rs2   -- OPC=010001
+:"add.s" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010001 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoAddS(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 + Cat2Src2;
+}
+
+# sub.u Rd, Rs1, Rs2   -- OPC=010010
+:"sub.u" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010010 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoSubU(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 - Cat2Src2;
+}
+
+# sub.s Rd, Rs1, Rs2   -- OPC=010011
+:"sub.s" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010011 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoSubS(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 - Cat2Src2;
+}
+
+# min.u Rd, Rs1, Rs2   -- OPC=010110
+:"min.u" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010110 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMinU(Cat2Src1, Cat2Src2);
+}
+
+# min.s Rd, Rs1, Rs2   -- OPC=010111
+:"min.s" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010111 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMinS(Cat2Src1, Cat2Src2);
+}
+
+# max.u Rd, Rs1, Rs2   -- OPC=011000
+:"max.u" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b011000 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMaxU(Cat2Src1, Cat2Src2);
+}
+
+# max.s Rd, Rs1, Rs2   -- OPC=011001
+:"max.s" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b011001 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMaxS(Cat2Src1, Cat2Src2);
+}
+
+# absneg.s Rd, Rs1     -- OPC=011010 (unary)
+:"absneg.s" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b011010 & Cat2Dst & Cat2Src1
+{
+    AdrenoAbsNegS(Cat2Src1);
+}
+
+# ----------------------------------------------------------------------------
+# Bitwise binary ALU.
+# ----------------------------------------------------------------------------
+
+# and.b Rd, Rs1, Rs2   -- OPC=011100
+:"and.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b011100 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoAndB(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 & Cat2Src2;
+}
+
+# or.b Rd, Rs1, Rs2    -- OPC=011101
+:"or.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b011101 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoOrB(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 | Cat2Src2;
+}
+
+# not.b Rd, Rs1        -- OPC=011110 (unary)
+:"not.b" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b011110 & Cat2Dst & Cat2Src1
+{
+    AdrenoNotB(Cat2Src1);
+    Cat2Dst = ~Cat2Src1;
+}
+
+# xor.b Rd, Rs1, Rs2   -- OPC=011111
+:"xor.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b011111 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoXorB(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 ^ Cat2Src2;
+}
+
+# ----------------------------------------------------------------------------
+# 24-bit multiplies + extended.
+# ----------------------------------------------------------------------------
+
+# mul.u24 Rd, Rs1, Rs2  -- OPC=110000
+:"mul.u24" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b110000 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMulU24(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 * Cat2Src2;
+}
+
+# mul.s24 Rd, Rs1, Rs2  -- OPC=110001
+:"mul.s24" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b110001 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMulS24(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 * Cat2Src2;
+}
+
+# mull.u Rd, Rs1, Rs2   -- OPC=110010 (mul low, unsigned)
+:"mull.u" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b110010 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMullU(Cat2Src1, Cat2Src2);
+}
+
+# ----------------------------------------------------------------------------
+# Bit-manipulation 1src.
+# ----------------------------------------------------------------------------
+
+# bfrev.b Rd, Rs1       -- OPC=110011
+:"bfrev.b" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b110011 & Cat2Dst & Cat2Src1
+{
+    AdrenoBfrevB(Cat2Src1);
+}
+
+# clz.s Rd, Rs1         -- OPC=110100
+:"clz.s" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b110100 & Cat2Dst & Cat2Src1
+{
+    AdrenoClzS(Cat2Src1);
+}
+
+# clz.b Rd, Rs1         -- OPC=110101
+:"clz.b" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b110101 & Cat2Dst & Cat2Src1
+{
+    AdrenoClzB(Cat2Src1);
+}
+
+# ----------------------------------------------------------------------------
+# Shifts.
+# ----------------------------------------------------------------------------
+
+# shl.b Rd, Rs1, Rs2    -- OPC=110110
+:"shl.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b110110 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoShlB(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 << Cat2Src2;
+}
+
+# shr.b Rd, Rs1, Rs2    -- OPC=110111
+:"shr.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b110111 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoShrB(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 >> Cat2Src2;
+}
+
+# ashr.b Rd, Rs1, Rs2   -- OPC=111000 (arithmetic shift right)
+:"ashr.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b111000 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoAshrB(Cat2Src1, Cat2Src2);
+    Cat2Dst = Cat2Src1 s>> Cat2Src2;
+}
+
+# ----------------------------------------------------------------------------
+# Bit-field and miscellaneous.
+# ----------------------------------------------------------------------------
+
+# mgen.b Rd, Rs1, Rs2   -- OPC=111010 (mask-gen)
+:"mgen.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b111010 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMgenB(Cat2Src1, Cat2Src2);
+}
+
+# getbit.b Rd, Rs1, Rs2 -- OPC=111011
+:"getbit.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b111011 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoGetBitB(Cat2Src1, Cat2Src2);
+}
+
+# setrm Rd, Rs1         -- OPC=111100 (set rounding mode)
+:"setrm" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b111100 & Cat2Dst & Cat2Src1
+{
+    AdrenoSetrm(Cat2Src1);
+}
+
+# cbits.b Rd, Rs1       -- OPC=111101 (count bits)
+:"cbits.b" Cat2Dst, Cat2Src1
+    is cat=0b010 & c2_opc=0b111101 & Cat2Dst & Cat2Src1
+{
+    AdrenoCbitsB(Cat2Src1);
+}
+
+# shb Rd, Rs1, Rs2      -- OPC=111110 (shift-bit, undocumented)
+:"shb" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b111110 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoShb(Cat2Src1, Cat2Src2);
+}
+
+# msad Rd, Rs1, Rs2     -- OPC=111111 (mixed-sum absolute difference)
+:"msad" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b111111 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMsad(Cat2Src1, Cat2Src2);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat2 sub-opcodes that aren't decoded individually in M2
+# (e.g. cmps.f / cmps.u / cmps.s / cmpv.* / bary.f / flat.b / mul.f.mul2 /
+# add.f.mul2 / add.f.div2 -- cat4 cmp moved into cat2 in newer gens).
+# ----------------------------------------------------------------------------
+:cat2 is cat=0b010
 {
     AdrenoCat2();
 }

@@ -1,15 +1,180 @@
 # ============================================================================
-# Adreno cat1 -- mov / cov (type-conversion moves).
+# Adreno cat1 -- mov / cov (type-conversion moves), mova/mova1, movmsk.
 #
-# Status: PLACEHOLDER. cat1 carries the bulk of register-to-register moves
-# and the cov.<srcType>.<dstType> type-conversion family. Encoding to be
-# transcribed from src/freedreno/isa/ir3-cat1.xml in a future milestone.
+# Status: M2 implementation. Encoding transcribed from
+# src/freedreno/isa/ir3-cat1.xml in Mesa.
+#
+# Cat1 instruction word layout (bits relative to the 64-bit ir3 instr):
+#   [63:61] = 001                  cat selector
+#   [60]    SY                     sync wait flag
+#   [59]    JP                     jump-point flag
+#   [57:58] OPC                    sub-opcode: 00=mov/cov, 10=swz/gat/sct,
+#                                              11=movmsk
+#   [55:56] ROUND                  rounding mode (mov/cov only)
+#   [53:54] SRC kind               00=GPR, 01=CONST, 10=IMMED
+#   [50:52] SRC_TYPE               source data type (#type enum)
+#   [49]    DST_REL                dst is r<a0.x + OFFSET> when set
+#   [46:48] DST_TYPE               dest data type
+#   [45]    UL                     (ul) update-later flag
+#   [44]    SS                     (ss) scalar-sync flag
+#   [43]    SRC_R                  (r) / .u flag (mova "unsigned")
+#   [42]    DM                     (sat) saturate
+#   [40:41] REPEAT                 (rptN) repeat count
+#   [32:39] DST                    8-bit destination (full GPR addr)
+#   [0:31]  SRC operand            depends on SRC kind selector
+#
+# Disasm note: Mesa's ir3-cat1.xml emits "mov.<S><D>" when SRC_TYPE==DST_TYPE
+# and "cov.<S><D>" otherwise. SLEIGH pattern matching can't compare two
+# fields, so we provide an explicit mov.<T><T> constructor for each of the
+# 8 types (specificity wins over the generic cov form below).
 # ============================================================================
 
-# Stub: a cat=1 word with no further decode falls back to a generic
-# AdrenoCat1 pcodeop. Slaspecs that don't yet pull in a richer cat1
-# table get this fallback so the disassembler keeps advancing.
-:cat1_unk is cat=0b001
+# ----------------------------------------------------------------------------
+# mov.<T><T> -- one constructor per type, src kind = GPR.
+# ----------------------------------------------------------------------------
+:"mov.f16f16" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=0 & c1_dst_type=0 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"mov.f32f32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=1 & c1_dst_type=1 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"mov.u16u16" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=2 & c1_dst_type=2 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"mov.u32u32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=3 & c1_dst_type=3 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"mov.s16s16" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=4 & c1_dst_type=4 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"mov.s32s32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=5 & c1_dst_type=5 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"mov.u8u8" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=6 & c1_dst_type=6 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"mov.s8s8" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=7 & c1_dst_type=7 & Cat1Dst & Cat1Src
+{ AdrenoMov(Cat1Src); Cat1Dst = Cat1Src; }
+
+# NOTE: The Cat1Src sub-table in adreno_base.sinc has alternatives for
+# c1_src_kind = 00/01/10 (GPR/CONST/IMMED), so each mov.<T><T> constructor
+# above automatically covers all three source forms (GPR, const-buffer,
+# immediate) via SLEIGH's normal sub-table expansion. No separate
+# per-source-form constructors are required.
+
+# ----------------------------------------------------------------------------
+# cov.<S><D> -- generic catch-all when SRC_TYPE != DST_TYPE.
+# Encoded as a normal cat1-mov word; SLEIGH picks this over mov.<T><T>
+# only when types differ (because the mov constructors above bind both
+# type fields to the same value, making them strictly more specific for
+# matching words). For words where types differ, this is the only match.
+#
+# We list the most common pairs from real ir3 disasm output. Less-common
+# pairs fall through to AdrenoCov via the cat1_unk fallback at the bottom.
+# ----------------------------------------------------------------------------
+
+# Float<->Float widening/narrowing.
+:"cov.f16f32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=0 & c1_dst_type=1 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.f32f16" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=1 & c1_dst_type=0 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+# Float<->Int (the bulk of cov traffic in real shaders).
+:"cov.f32u32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=1 & c1_dst_type=3 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.f32s32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=1 & c1_dst_type=5 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.u32f32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=3 & c1_dst_type=1 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.s32f32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=5 & c1_dst_type=1 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+# Int width changes.
+:"cov.u8u16" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=6 & c1_dst_type=2 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.u8u32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=6 & c1_dst_type=3 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.u16u32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=2 & c1_dst_type=3 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.u32u16" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=3 & c1_dst_type=2 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.s16s32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=4 & c1_dst_type=5 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.s32s16" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=5 & c1_dst_type=4 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+# Int sign changes (u<->s) at the same width.
+:"cov.u32s32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=3 & c1_dst_type=5 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+:"cov.s32u32" Cat1Dst, Cat1Src is cat=0b001 & c1_opc=0b00
+    & c1_src_type=5 & c1_dst_type=3 & Cat1Dst & Cat1Src
+{ AdrenoCov(Cat1Src); Cat1Dst = Cat1Src; }
+
+# ----------------------------------------------------------------------------
+# mova / mova1 -- a0.x / a1.x writes.
+# ----------------------------------------------------------------------------
+:"mova" "a0.x"^","^Cat1Src
+    is cat=0b001 & c1_opc=0b00
+       & c1_dst=0xf4 & c1_src_type=4 & c1_dst_type=4 & Cat1Src
+{
+    AdrenoMova(Cat1Src);
+    a0_x = Cat1Src:2;
+}
+
+:"mova1" "a1.x"^","^Cat1Src
+    is cat=0b001 & c1_opc=0b00
+       & c1_dst=0xf5 & c1_src_type=2 & c1_dst_type=2 & Cat1Src
+{
+    AdrenoMova(Cat1Src);
+    a0_y = Cat1Src:2;
+}
+
+# ----------------------------------------------------------------------------
+# movmsk.w<W> Rd -- OPC=11, type fields fixed to u32/u32.
+# ----------------------------------------------------------------------------
+:"movmsk.w" Cat1Dst
+    is cat=0b001 & c1_opc=0b11 & c1_src_type=3 & c1_dst_type=3 & Cat1Dst
+{
+    AdrenoMovMsk(Cat1Dst);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback so the disassembler advances cleanly through cat1 words that
+# don't match the more specific mov/cov/mova/movmsk constructors above
+# (e.g. OPC=10 swz/gat/sct, or uncommon cov pairs).
+# ----------------------------------------------------------------------------
+:cat1 is cat=0b001
 {
     AdrenoCat1();
 }
