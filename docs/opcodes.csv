@@ -25,3 +25,69 @@ opcode_hex,decimal,mnemonic,category,opc_hi_bit51,opc_lo,brtype,operands,descrip
 0x1D,29,predt,cat0,1,0b1101,,,"Enter predicated-true execution",ir3-cat0.xml#predt
 0x1E,30,predf,cat0,1,0b1110,,,"Enter predicated-false execution",ir3-cat0.xml#predf
 0x1F,31,prede,cat0,1,0b1111,,,"Exit predicated execution",ir3-cat0.xml#prede
+0x00,0,mov.f16f16,cat1,,,,"Rd,Rs",Move half-float to half-float (no conversion),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mov.f32f32,cat1,,,,"Rd,Rs",Move single-float to single-float (no conversion),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mov.u16u16,cat1,,,,"Rd,Rs",Move u16 to u16,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mov.u32u32,cat1,,,,"Rd,Rs",Move u32 to u32,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mov.s16s16,cat1,,,,"Rd,Rs",Move s16 to s16,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mov.s32s32,cat1,,,,"Rd,Rs",Move s32 to s32,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mov.u8u8,cat1,,,,"Rd,Rs",Move u8 to u8,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mov.s8s8,cat1,,,,"Rd,Rs",Move s8 to s8,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.f16f32,cat1,,,,"Rd,Rs",Convert half-float to single-float (widen),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.f32f16,cat1,,,,"Rd,Rs",Convert single-float to half-float (narrow),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.f32u32,cat1,,,,"Rd,Rs",Convert single-float to u32 (float->uint),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.f32s32,cat1,,,,"Rd,Rs",Convert single-float to s32 (float->sint),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.u32f32,cat1,,,,"Rd,Rs",Convert u32 to single-float (uint->float),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.s32f32,cat1,,,,"Rd,Rs",Convert s32 to single-float (sint->float),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.u8u16,cat1,,,,"Rd,Rs",Convert u8 to u16 (zero-extend),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.u8u32,cat1,,,,"Rd,Rs",Convert u8 to u32 (zero-extend),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.u16u32,cat1,,,,"Rd,Rs",Convert u16 to u32 (zero-extend),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.u32u16,cat1,,,,"Rd,Rs",Convert u32 to u16 (narrow),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.s16s32,cat1,,,,"Rd,Rs",Convert s16 to s32 (sign-extend),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.s32s16,cat1,,,,"Rd,Rs",Convert s32 to s16 (narrow),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.u32s32,cat1,,,,"Rd,Rs",Reinterpret/convert u32 to s32 (same width),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,cov.s32u32,cat1,,,,"Rd,Rs",Reinterpret/convert s32 to u32 (same width),Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mova,cat1,,,,"a0.x,Rs",Move s16 source into address register a0.x,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,mova1,cat1,,,,"a1.x,Rs",Move u16 source into address register a1.x,Mesa src/freedreno/isa/ir3-cat1.xml
+0x03,3,movmsk.w,cat1,,,,Rd,Read execution-mask into Rd (c1_opc=0b11),Mesa src/freedreno/isa/ir3-cat1.xml
+,,cat1,cat1,,,,,Fallback: any cat1 word not matched by mov/cov/mova/movmsk,Mesa src/freedreno/isa/ir3-cat1.xml
+0x00,0,add.f,cat2,,,,"Rd,Rs1,Rs2",Floating-point add,Mesa src/freedreno/isa/ir3-cat2.xml
+0x01,1,min.f,cat2,,,,"Rd,Rs1,Rs2",Floating-point minimum,Mesa src/freedreno/isa/ir3-cat2.xml
+0x02,2,max.f,cat2,,,,"Rd,Rs1,Rs2",Floating-point maximum,Mesa src/freedreno/isa/ir3-cat2.xml
+0x03,3,mul.f,cat2,,,,"Rd,Rs1,Rs2",Floating-point multiply,Mesa src/freedreno/isa/ir3-cat2.xml
+0x04,4,sign.f,cat2,,,,"Rd,Rs1",Floating-point sign (-1/0/+1),Mesa src/freedreno/isa/ir3-cat2.xml
+0x06,6,absneg.f,cat2,,,,"Rd,Rs1",Floating-point abs/neg (combined modifier),Mesa src/freedreno/isa/ir3-cat2.xml
+0x09,9,floor.f,cat2,,,,"Rd,Rs1",Floating-point floor,Mesa src/freedreno/isa/ir3-cat2.xml
+0x0A,10,ceil.f,cat2,,,,"Rd,Rs1",Floating-point ceiling,Mesa src/freedreno/isa/ir3-cat2.xml
+0x0B,11,rndne.f,cat2,,,,"Rd,Rs1",Floating-point round to nearest even,Mesa src/freedreno/isa/ir3-cat2.xml
+0x0C,12,rndaz.f,cat2,,,,"Rd,Rs1",Floating-point round away from zero,Mesa src/freedreno/isa/ir3-cat2.xml
+0x0D,13,trunc.f,cat2,,,,"Rd,Rs1",Floating-point truncate toward zero,Mesa src/freedreno/isa/ir3-cat2.xml
+0x10,16,add.u,cat2,,,,"Rd,Rs1,Rs2",Unsigned integer add,Mesa src/freedreno/isa/ir3-cat2.xml
+0x11,17,add.s,cat2,,,,"Rd,Rs1,Rs2",Signed integer add,Mesa src/freedreno/isa/ir3-cat2.xml
+0x12,18,sub.u,cat2,,,,"Rd,Rs1,Rs2",Unsigned integer subtract,Mesa src/freedreno/isa/ir3-cat2.xml
+0x13,19,sub.s,cat2,,,,"Rd,Rs1,Rs2",Signed integer subtract,Mesa src/freedreno/isa/ir3-cat2.xml
+0x16,22,min.u,cat2,,,,"Rd,Rs1,Rs2",Unsigned integer minimum,Mesa src/freedreno/isa/ir3-cat2.xml
+0x17,23,min.s,cat2,,,,"Rd,Rs1,Rs2",Signed integer minimum,Mesa src/freedreno/isa/ir3-cat2.xml
+0x18,24,max.u,cat2,,,,"Rd,Rs1,Rs2",Unsigned integer maximum,Mesa src/freedreno/isa/ir3-cat2.xml
+0x19,25,max.s,cat2,,,,"Rd,Rs1,Rs2",Signed integer maximum,Mesa src/freedreno/isa/ir3-cat2.xml
+0x1A,26,absneg.s,cat2,,,,"Rd,Rs1",Signed integer abs/neg (combined modifier),Mesa src/freedreno/isa/ir3-cat2.xml
+0x1C,28,and.b,cat2,,,,"Rd,Rs1,Rs2",Bitwise AND,Mesa src/freedreno/isa/ir3-cat2.xml
+0x1D,29,or.b,cat2,,,,"Rd,Rs1,Rs2",Bitwise OR,Mesa src/freedreno/isa/ir3-cat2.xml
+0x1E,30,not.b,cat2,,,,"Rd,Rs1",Bitwise NOT (unary),Mesa src/freedreno/isa/ir3-cat2.xml
+0x1F,31,xor.b,cat2,,,,"Rd,Rs1,Rs2",Bitwise XOR,Mesa src/freedreno/isa/ir3-cat2.xml
+0x30,48,mul.u24,cat2,,,,"Rd,Rs1,Rs2",Unsigned 24-bit multiply,Mesa src/freedreno/isa/ir3-cat2.xml
+0x31,49,mul.s24,cat2,,,,"Rd,Rs1,Rs2",Signed 24-bit multiply,Mesa src/freedreno/isa/ir3-cat2.xml
+0x32,50,mull.u,cat2,,,,"Rd,Rs1,Rs2",Unsigned multiply low (full-width product),Mesa src/freedreno/isa/ir3-cat2.xml
+0x33,51,bfrev.b,cat2,,,,"Rd,Rs1",Bit-field reverse,Mesa src/freedreno/isa/ir3-cat2.xml
+0x34,52,clz.s,cat2,,,,"Rd,Rs1",Count leading zeros (signed/sign-aware),Mesa src/freedreno/isa/ir3-cat2.xml
+0x35,53,clz.b,cat2,,,,"Rd,Rs1",Count leading zeros (bitwise),Mesa src/freedreno/isa/ir3-cat2.xml
+0x36,54,shl.b,cat2,,,,"Rd,Rs1,Rs2",Logical shift left,Mesa src/freedreno/isa/ir3-cat2.xml
+0x37,55,shr.b,cat2,,,,"Rd,Rs1,Rs2",Logical shift right,Mesa src/freedreno/isa/ir3-cat2.xml
+0x38,56,ashr.b,cat2,,,,"Rd,Rs1,Rs2",Arithmetic shift right,Mesa src/freedreno/isa/ir3-cat2.xml
+0x3A,58,mgen.b,cat2,,,,"Rd,Rs1,Rs2",Mask generate,Mesa src/freedreno/isa/ir3-cat2.xml
+0x3B,59,getbit.b,cat2,,,,"Rd,Rs1,Rs2",Get bit from source at position,Mesa src/freedreno/isa/ir3-cat2.xml
+0x3C,60,setrm,cat2,,,,"Rd,Rs1",Set rounding mode,Mesa src/freedreno/isa/ir3-cat2.xml
+0x3D,61,cbits.b,cat2,,,,"Rd,Rs1",Count set bits (popcount),Mesa src/freedreno/isa/ir3-cat2.xml
+0x3E,62,shb,cat2,,,,"Rd,Rs1,Rs2",Shift-bit (undocumented),Mesa src/freedreno/isa/ir3-cat2.xml
+0x3F,63,msad,cat2,,,,"Rd,Rs1,Rs2",Mixed sum of absolute differences,Mesa src/freedreno/isa/ir3-cat2.xml
+,,cat2,cat2,,,,,Fallback: any cat2 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat2.xml
