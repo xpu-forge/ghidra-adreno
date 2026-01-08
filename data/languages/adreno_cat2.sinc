@@ -348,9 +348,70 @@
 }
 
 # ----------------------------------------------------------------------------
-# Fallback for cat2 sub-opcodes that aren't decoded individually in M2
-# (e.g. cmps.f / cmps.u / cmps.s / cmpv.* / bary.f / flat.b / mul.f.mul2 /
-# add.f.mul2 / add.f.div2 -- cat4 cmp moved into cat2 in newer gens).
+# Compare-set and compare-vector ops (M3 extraction from cat2 fallback).
+# In current Mesa, cmps.* / cmpv.* are cat2 sub-opcodes (not cat4 as older
+# write-ups suggested). The condition code at [48:50] selects lt/le/gt/ge/
+# eq/ne via the c2_cond attached name table in adreno_base.sinc; each
+# constructor expands into 6 disassembler matches (one per cond value).
+#
+# Source rows in ir3-cat2.xml:
+#   cmps.f -- OPC=000101    cmpv.f -- OPC=000111
+#   cmps.u -- OPC=010100    cmpv.u -- OPC=100001
+#   cmps.s -- OPC=010101    cmpv.s -- OPC=100010
+# ----------------------------------------------------------------------------
+
+# cmps.f.<cond> Rd, Rs1, Rs2 -- OPC=000101
+:"cmps.f."^c2_cond Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b000101 & c2_cond
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoCmpsF(Cat2Src1, Cat2Src2);
+}
+
+# cmpv.f.<cond> Rd, Rs1, Rs2 -- OPC=000111
+:"cmpv.f."^c2_cond Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b000111 & c2_cond
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoCmpvF(Cat2Src1, Cat2Src2);
+}
+
+# cmps.u.<cond> Rd, Rs1, Rs2 -- OPC=010100
+:"cmps.u."^c2_cond Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010100 & c2_cond
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoCmpsU(Cat2Src1, Cat2Src2);
+}
+
+# cmps.s.<cond> Rd, Rs1, Rs2 -- OPC=010101
+:"cmps.s."^c2_cond Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b010101 & c2_cond
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoCmpsS(Cat2Src1, Cat2Src2);
+}
+
+# cmpv.u.<cond> Rd, Rs1, Rs2 -- OPC=100001
+:"cmpv.u."^c2_cond Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b100001 & c2_cond
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoCmpvU(Cat2Src1, Cat2Src2);
+}
+
+# cmpv.s.<cond> Rd, Rs1, Rs2 -- OPC=100010
+:"cmpv.s."^c2_cond Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b100010 & c2_cond
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoCmpvS(Cat2Src1, Cat2Src2);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat2 sub-opcodes that aren't decoded individually
+# (e.g. bary.f / flat.b / mul.f.mul2 / add.f.mul2 / add.f.div2 -- newer
+# A7xx/A8xx additions).
 # ----------------------------------------------------------------------------
 :cat2 is cat=0b010
 {

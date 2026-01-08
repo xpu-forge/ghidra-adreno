@@ -2,8 +2,9 @@
 
 ## Status
 
-Phase 3 M2 complete
-("Phase 3 M2: ir3 cat1 moves + cat2 binary ALU on A6xx"). Current state:
+Phase 5 M3 complete (after Phase 3 M2).
+M3 adds the cat3 ternary ALU + cat4 SFU + cat2 cmp extraction. Current
+state:
 
 - Six SLEIGH variants (A3xx/A4xx/A5xx/A6xx/A7xx/A8xx) registered in
   `data/languages/adreno.ldefs`; all six compile cleanly via
@@ -167,11 +168,20 @@ the milestone is marked complete:
   operands,description,source` columns. This was deferred at M2 land
   time and is tracked under **M5 cleanup item C1**.
 
-### M3 — cat3 ternary ALU + cat4 cmp/SFU on A6xx
+### M3 — cat3 ternary ALU + cat4 cmp/SFU on A6xx  ✅ COMPLETE (Phase 5)
 
-- **Family**: cat3 three-source ALU (mad / sel / shlg families) and
-  cat4 floating-point compare + scalar-function-unit ops.
-- **Count estimate**: ~25 cat3 + ~25 cat4 = ~50 new constructors.
+- **Family**: cat3 three-source ALU (mad / sel / sad / shx/andg / dp /
+  wmm families) and cat4 single-precision SFU/transcendental ops.
+- **Count delivered**: 26 cat3 constructors (mad.u16/s16/u24/s24/f16/f32,
+  madsh.u16/m16, sel.b16/b32/s16/s32/f16/f32, sad.s16/s32, shrm/shlm/
+  shrg/shlg/andg, dp2acc/dp4acc, wmm/wmm.accu, mad.f16.mul2/f32.mul2/
+  f16.div2/f32.div2) + cat3 fallback; 10 cat4 SFU constructors (rcp,
+  rsq, log2, exp2, sin, cos, sqrt, hrsq, hlog2, hexp2) + cat4 fallback;
+  6 cat2 cmp constructors (cmps.{f,u,s} / cmpv.{f,u,s} -- one each, the
+  cond suffix expands through the c2_cond attached-name enum to give 36
+  disassembly variants). ~~25 cat3 + ~25 cat4 = ~50~~ actual: 26 + 10
+  + 6 = 42 new named constructors, plus 2 retained category fallbacks.
+- **Count estimate (historical)**: ~25 cat3 + ~25 cat4 = ~50 new constructors.
 - **Source rows** in Mesa ISA:
   - cat3: `ir3-cat3.xml` — `mad.u16`, `mad.s16`, `mad.u24`, `mad.s24`,
     `mad.f16`, `mad.f32`, `madsh.u16`, `madsh.m16`, `sel.b16`,
@@ -184,22 +194,29 @@ the milestone is marked complete:
     `cmpv.f`/`cmpv.u`/`cmpv.s` are cat2 sub-opcodes in current Mesa
     (not cat4); they're folded into the M3 cat2 follow-up to absorb
     the cmp family that the M2 cat2 fallback currently catches.
-- **Encoding pattern**: cat3 introduces a third 16-bit source operand
-  `SRC3` at [32:47] that overlays the dst field; the dst moves to
-  bits [48:55]. Cat3 also gates source kinds on a new 2-bit
-  `OPC_CAT3` selector at [58:60] orthogonal to cat-bits. This requires
-  introducing a `Cat3Src3` sub-table parallel to `Cat2Src1/Src2` and
-  shifting the dst sub-table.
+- **Encoding pattern (corrected from earlier draft)**: per the canonical
+  Mesa `ir3-cat3.xml`, cat3 keeps DST at [32:39] (the same slot as cat2),
+  but SRC2 moves to [47:54] (8-bit GPR) and a third 13-bit `#cat3-src`
+  operand SRC3 lives at [16:28] alongside SRC1 at [0:12]. Bit 13
+  ("AL OP") switches between the legacy cat3 tree (mad/sel/sad/dp/wmm,
+  AL OP=0) and the post-A6xx cat3-alt tree (shrm/shlm/shrg/shlg/andg/
+  dp2acc/dp4acc/wmm, AL OP=1). Earlier prose in this PLAN claimed DST
+  moved to [48:55]; that was incorrect and is superseded by the XML.
 - **Test corpus needed**: ir3 traces containing `mad.f32` chains
   (matrix multiply benchmarks), `sel.b32` (conditional move-heavy
   shaders), and any SFU op (transcendental-heavy shaders — sin/cos
   for procedural-noise tests).
-- **Acceptance**: sleigh PASS on all 6 variants; M3 opcodes added to
-  `docs/opcodes.csv`; pytest extended with M3 byte-pattern asserts;
-  cat3 fallback in `adreno_cat3.sinc` retained for any opcodes not
+- **Acceptance (met)**: sleigh PASS on all 6 variants verified at the
+  M3 land commit; M3 opcodes appended to `docs/opcodes.csv`; pytest
+  extended with `TestM3OpcodeCsvRows` and `TestM3DecodeBytePatterns`
+  classes; cat3 / cat4 fallbacks retained for any opcodes not
   individually decoded.
-- **Blockers**: none for cat3 mechanically. Cat4 SFU pcode semantics
-  (`rcp`/`rsq`/`sin`/`cos`) need `AdrenoSfu*` pcodeop declarations in
+- **Blockers cleared**: Cat4 SFU pcode semantics (`AdrenoRcp`/`AdrenoRsq`
+  /`AdrenoSin`/`AdrenoCos`/`AdrenoSqrt`/`AdrenoLog2`/`AdrenoExp2`/
+  half-precision variants) plus cat3 ternary pcodeops (`AdrenoMad*`,
+  `AdrenoSel*`, `AdrenoSad*`, `AdrenoShrm/Shlm/Shrg/Shlg/Andg`,
+  `AdrenoDp2acc/Dp4acc`, `AdrenoWmm/WmmAccu`) and cat2 cmp pcodeops
+  (`AdrenoCmps{F,U,S}`, `AdrenoCmpv{F,U,S}`) all declared in
   `adreno_base.sinc`.
 
 ### M4 — cat5 texture + cat6 memory + cat7 sync/barriers on A6xx

@@ -1,10 +1,299 @@
 # ============================================================================
-# Adreno cat3 -- ternary ALU (3-source: MAD / SEL / SHLG).
+# Adreno cat3 -- ternary ALU (3-source: MAD / SEL / SAD / SHRM/SHLM/SHRG/SHLG/
+# ANDG / DP2ACC / DP4ACC / WMM).
 #
-# Status: PLACEHOLDER. To be populated from src/freedreno/isa/ir3-cat3.xml.
+# Status: M3 implementation. Encoding transcribed from
+# src/freedreno/isa/ir3-cat3.xml in Mesa.
+#
+# Cat3 instruction word layout (bits relative to the 64-bit ir3 instr):
+#   [63:61] = 011                   cat selector
+#   [60]    SY                      sync wait flag
+#   [59]    JP                      jump-point flag
+#   [55:58] OPC                     4-bit sub-opcode (one per cat3 mnemonic)
+#   [46]    DST_CONV                dst widened/narrowed to opposite precision
+#   [45]    UL                      (ul) update-later flag
+#   [44]    SS                      (ss) scalar-sync flag
+#   [43]    SRC1_R                  src1 (r)/repeat flag
+#   [42]    SAT                     (sat) saturate flag (cat3) / FULL (cat3-alt
+#                                   for shrm/shlm/shrg/shlg/andg)
+#   [40:41] REPEAT                  (rptN) repeat count
+#   [47:54] SRC2                    8-bit GPR slot for source 2
+#   [32:39] DST                     8-bit destination GPR
+#   [31]    SRC3_NEG                src3 (neg) flag
+#   [30]    SRC2_NEG                src2 (neg) flag
+#   [29]    SRC3_R                  src3 (r)/repeat flag
+#   [16:28] SRC3                    13-bit #cat3-src field (GPR/const/immed)
+#   [15]    SRC2_R                  src2 (r)/repeat flag
+#   [14]    SRC1_NEG                src1 (neg) flag
+#   [13]    AL OP                   0=cat3 (mad/sel/sad/dp/wmm),
+#                                   1=cat3-alt (shrm/shlm/shrg/shlg/andg) or
+#                                   the dp / wmm subtree
+#   [0:12]  SRC1                    13-bit #cat3-src field
+#
+# All four operand sub-tables (Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3) are
+# declared in adreno_base.sinc.
 # ============================================================================
 
-:cat3_unk is cat=0b011
+# ----------------------------------------------------------------------------
+# Standard cat3 family (AL OP = 0): mad.*, madsh.*, sel.*, sad.*.
+# ----------------------------------------------------------------------------
+
+# mad.u16 Rd, Rs1, Rs2, Rs3 -- OPC=0000
+:"mad.u16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0000
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadU16(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src1 * Cat3Src2) + Cat3Src3;
+}
+
+# madsh.u16 Rd, Rs1, Rs2, Rs3 -- OPC=0001
+:"madsh.u16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0001
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadshU16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# mad.s16 Rd, Rs1, Rs2, Rs3 -- OPC=0010
+:"mad.s16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0010
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadS16(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src1 * Cat3Src2) + Cat3Src3;
+}
+
+# madsh.m16 Rd, Rs1, Rs2, Rs3 -- OPC=0011
+:"madsh.m16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0011
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadshM16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# mad.u24 Rd, Rs1, Rs2, Rs3 -- OPC=0100
+:"mad.u24" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0100
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadU24(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src1 * Cat3Src2) + Cat3Src3;
+}
+
+# mad.s24 Rd, Rs1, Rs2, Rs3 -- OPC=0101
+:"mad.s24" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0101
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadS24(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src1 * Cat3Src2) + Cat3Src3;
+}
+
+# mad.f16 Rd, Rs1, Rs2, Rs3 -- OPC=0110
+:"mad.f16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0110
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadF16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# mad.f32 Rd, Rs1, Rs2, Rs3 -- OPC=0111
+:"mad.f32" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b0111
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadF32(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src1 * Cat3Src2) + Cat3Src3;
+}
+
+# sel.b16 Rd, Rs1, Rs2, Rs3 -- OPC=1000
+:"sel.b16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1000
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSelB16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# sel.b32 Rd, Rs1, Rs2, Rs3 -- OPC=1001
+:"sel.b32" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1001
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSelB32(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# sel.s16 Rd, Rs1, Rs2, Rs3 -- OPC=1010
+:"sel.s16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1010
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSelS16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# sel.s32 Rd, Rs1, Rs2, Rs3 -- OPC=1011
+:"sel.s32" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1011
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSelS32(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# sel.f16 Rd, Rs1, Rs2, Rs3 -- OPC=1100
+:"sel.f16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1100
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSelF16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# sel.f32 Rd, Rs1, Rs2, Rs3 -- OPC=1101
+:"sel.f32" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1101
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSelF32(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# sad.s16 Rd, Rs1, Rs2, Rs3 -- OPC=1110 (sum-of-absolute-differences, 16b)
+:"sad.s16" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1110
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSadS16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# sad.s32 Rd, Rs1, Rs2, Rs3 -- OPC=1111
+:"sad.s32" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=0 & c3_opc=0b1111
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoSadS32(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# ----------------------------------------------------------------------------
+# Cat3-alt family (AL OP = 1): shrm / shlm / shrg / shlg / andg.
+# These are A6xx+ (gen min=600) per ir3-cat3.xml; on A3xx/A4xx/A5xx the
+# disassembler still decodes them but real silicon traps. The shared
+# topic file emits the constructor for all variants; per-generation
+# overrides can shadow as needed.
+# ----------------------------------------------------------------------------
+
+# shrm Rd, Rs1, Rs2, Rs3 -- OPC=1000, AL OP=1. (src2 >> src1) & src3.
+:"shrm" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1000
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoShrm(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src2 >> Cat3Src1) & Cat3Src3;
+}
+
+# shlm Rd, Rs1, Rs2, Rs3 -- OPC=1001, AL OP=1. (src2 << src1) & src3.
+:"shlm" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1001
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoShlm(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src2 << Cat3Src1) & Cat3Src3;
+}
+
+# shrg Rd, Rs1, Rs2, Rs3 -- OPC=1010, AL OP=1. (src2 >> src1) | src3.
+:"shrg" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1010
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoShrg(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src2 >> Cat3Src1) | Cat3Src3;
+}
+
+# shlg Rd, Rs1, Rs2, Rs3 -- OPC=1011, AL OP=1. (src2 << src1) | src3.
+:"shlg" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1011
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoShlg(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src2 << Cat3Src1) | Cat3Src3;
+}
+
+# andg Rd, Rs1, Rs2, Rs3 -- OPC=1100, AL OP=1. (src2 & src1) | src3.
+:"andg" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1100
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoAndg(Cat3Src1, Cat3Src2, Cat3Src3);
+    Cat3Dst = (Cat3Src2 & Cat3Src1) | Cat3Src3;
+}
+
+# dp2acc Rd, Rs1, Rs2, Rs3 -- OPC=1101, AL OP=1, bit 46 = 0. A6xx-only.
+:"dp2acc" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1101 & c3_dst_conv=0
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoDp2acc(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# dp4acc Rd, Rs1, Rs2, Rs3 -- OPC=1101, AL OP=1, bit 46 = 1. A6xx+.
+:"dp4acc" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1101 & c3_dst_conv=1
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoDp4acc(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# wmm Rd, Rs1, Rs2, Rs3 -- OPC=1110, AL OP=1, bit 42 = 0.
+:"wmm" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1110 & c3_sat_flag=0
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoWmm(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# wmm.accu Rd, Rs1, Rs2, Rs3 -- OPC=1110, AL OP=1, bit 42 = 1.
+:"wmm.accu" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b1110 & c3_sat_flag=1
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoWmmAccu(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# mad.f16.mul2 -- OPC=0100, AL OP=1, A7xx+ (gen min=700). Same encoding as
+# the cat3-alt family for the OPC, so we gate behind AL OP=1.
+:"mad.f16.mul2" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b0100
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadF16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# mad.f32.mul2 -- OPC=0101, AL OP=1, A7xx+.
+:"mad.f32.mul2" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b0101
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadF32(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# mad.f16.div2 -- OPC=0110, AL OP=1, A7xx+.
+:"mad.f16.div2" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b0110
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadF16(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# mad.f32.div2 -- OPC=0111, AL OP=1, A7xx+.
+:"mad.f32.div2" Cat3Dst, Cat3Src1, Cat3Src2, Cat3Src3
+    is cat=0b011 & c3_al_op=1 & c3_opc=0b0111
+       & Cat3Dst & Cat3Src1 & Cat3Src2 & Cat3Src3
+{
+    AdrenoMadF32(Cat3Src1, Cat3Src2, Cat3Src3);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat3 sub-opcodes / kind combinations that no specific
+# constructor matched. Keeps the disassembler advancing cleanly.
+# ----------------------------------------------------------------------------
+:cat3 is cat=0b011
 {
     AdrenoCat3();
 }

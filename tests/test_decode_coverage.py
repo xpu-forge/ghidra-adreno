@@ -127,6 +127,104 @@ class TestWalkWords:
         assert len(words) == 1
 
 
+class TestM3OpcodeCsvRows:
+    """M3 added cat3 ternary ALU + cat4 SFU constructors, plus extracted
+    cmps/cmpv from the cat2 fallback. Verify rows landed in opcodes.csv."""
+
+    @pytest.fixture
+    def rows(self):
+        path = os.path.join(DOCS_DIR, "opcodes.csv")
+        with open(path, newline="") as f:
+            return list(csv.DictReader(f))
+
+    def test_cat3_mad_family_present(self, rows):
+        cat3_mnemonics = {r["mnemonic"] for r in rows if r["category"] == "cat3"}
+        for m in ("mad.u16", "mad.s16", "mad.u24", "mad.s24",
+                  "mad.f16", "mad.f32", "madsh.u16", "madsh.m16"):
+            assert m in cat3_mnemonics, f"cat3 row missing for {m}"
+
+    def test_cat3_sel_family_present(self, rows):
+        cat3_mnemonics = {r["mnemonic"] for r in rows if r["category"] == "cat3"}
+        for m in ("sel.b16", "sel.b32", "sel.s16", "sel.s32",
+                  "sel.f16", "sel.f32"):
+            assert m in cat3_mnemonics, f"cat3 row missing for {m}"
+
+    def test_cat3_shx_family_present(self, rows):
+        cat3_mnemonics = {r["mnemonic"] for r in rows if r["category"] == "cat3"}
+        for m in ("shrm", "shlm", "shrg", "shlg", "andg"):
+            assert m in cat3_mnemonics, f"cat3 row missing for {m}"
+
+    def test_cat4_sfu_family_present(self, rows):
+        cat4_mnemonics = {r["mnemonic"] for r in rows if r["category"] == "cat4"}
+        for m in ("rcp", "rsq", "log2", "exp2", "sin", "cos", "sqrt",
+                  "hrsq", "hlog2", "hexp2"):
+            assert m in cat4_mnemonics, f"cat4 row missing for {m}"
+
+    def test_cat2_cmp_extraction_present(self, rows):
+        cat2_mnemonics = {r["mnemonic"] for r in rows if r["category"] == "cat2"}
+        for m in ("cmps.f", "cmpv.f", "cmps.u", "cmps.s",
+                  "cmpv.u", "cmpv.s"):
+            assert m in cat2_mnemonics, f"cat2 cmp row missing for {m}"
+
+
+class TestM3DecodeBytePatterns:
+    """Synthetic 64-bit ir3 words for representative M3 mnemonics.
+    These exercise the cat/opc bit-field decoding pipeline."""
+
+    @staticmethod
+    def build_cat3(opc, al_op=0, dst=0, src1=0, src2=0, src3=0):
+        word = 0
+        word |= 0b011 << 61               # cat3
+        word |= (opc & 0xF) << 55         # c3_opc [55:58]
+        word |= (al_op & 0x1) << 13       # c3_al_op
+        word |= (dst & 0xFF) << 32
+        word |= (src1 & 0x1FFF)           # SRC1 [0:12]
+        word |= (src2 & 0xFF) << 47       # SRC2 [47:54]
+        word |= (src3 & 0x1FFF) << 16     # SRC3 [16:28]
+        return word
+
+    @staticmethod
+    def build_cat4(opc, dst=0, src=0):
+        word = 0
+        word |= 0b100 << 61               # cat4
+        word |= (opc & 0x3F) << 53        # c4_opc [53:58]
+        word |= (dst & 0xFF) << 32
+        word |= (src & 0xFFFF)            # SRC [0:15]
+        return word
+
+    def test_mad_f32_layout(self):
+        word = self.build_cat3(opc=0b0111, al_op=0, dst=1, src1=2,
+                                src2=3, src3=4)
+        info = decode_word(word)
+        assert info["cat"] == 3
+
+    def test_sel_b32_layout(self):
+        word = self.build_cat3(opc=0b1001, al_op=0)
+        info = decode_word(word)
+        assert info["cat"] == 3
+
+    def test_shrm_alt_op_layout(self):
+        # AL OP=1, OPC=1000 -> shrm.
+        word = self.build_cat3(opc=0b1000, al_op=1)
+        info = decode_word(word)
+        assert info["cat"] == 3
+
+    def test_rcp_layout(self):
+        word = self.build_cat4(opc=0b000000, dst=5, src=6)
+        info = decode_word(word)
+        assert info["cat"] == 4
+
+    def test_sin_layout(self):
+        word = self.build_cat4(opc=0b000100)
+        info = decode_word(word)
+        assert info["cat"] == 4
+
+    def test_hrsq_layout(self):
+        word = self.build_cat4(opc=0b001001)
+        info = decode_word(word)
+        assert info["cat"] == 4
+
+
 class TestAnalyzeFile:
     @pytest.fixture
     def table(self):

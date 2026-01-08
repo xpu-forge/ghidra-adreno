@@ -270,6 +270,62 @@ define token instr64(64)
     c2_cond        = (48, 50)
     c2_src2_r      = (51, 51)
     c2_full_flag   = (52, 52)
+
+    # ------------------------------------------------------------------
+    # cat3 fields (transcribed from ir3-cat3.xml).
+    # ------------------------------------------------------------------
+    # cat3 4-bit OPC at [55:58] (selects mad/madsh/sel/sad/shrm/shlm/
+    # shrg/shlg/andg/dp/wmm). Bit 13 ("AL OP") splits between the legacy
+    # cat3 family (bit13=0) and the post-A6xx cat3-alt family (bit13=1).
+    c3_opc         = (55, 58)
+    c3_al_op       = (13, 13)
+    c3_dst         = (32, 39)
+    # cat3 SRC2 lives in [47:54] (8-bit GPR field).
+    c3_src2        = (47, 54)
+    # cat3 SRC1 / SRC3 are 13-bit fields (#cat3-src) holding either a GPR
+    # number with (last) flag, a flut/alt-immed, or a c<n>.<swiz> form.
+    # The low 8 bits of each are the GPR slot used for the simple
+    # cat3-src-gpr disambiguation below.
+    c3_src1        = (0, 12)
+    c3_src1_gpr    = (0, 7)
+    c3_src1_pat8_9 = (8, 9)
+    c3_src1_pat11_12 = (11, 12)
+    c3_src1_last   = (10, 10)
+    c3_src3        = (16, 28)
+    c3_src3_gpr    = (16, 23)
+    c3_src3_pat24_25 = (24, 25)
+    c3_src3_pat27_28 = (27, 28)
+    c3_src3_last   = (26, 26)
+    c3_src1_neg    = (14, 14)
+    c3_src2_neg    = (30, 30)
+    c3_src3_neg    = (31, 31)
+    c3_src1_r      = (43, 43)
+    c3_src2_r      = (15, 15)
+    c3_src3_r      = (29, 29)
+    c3_sat_flag    = (42, 42)
+    c3_dst_conv    = (46, 46)
+    c3_ul_flag     = (45, 45)
+    c3_ss_flag     = (44, 44)
+    c3_repeat      = (40, 41)
+
+    # ------------------------------------------------------------------
+    # cat4 fields (transcribed from ir3-cat4.xml).
+    # ------------------------------------------------------------------
+    # cat4 6-bit OPC at [53:58].
+    c4_opc         = (53, 58)
+    c4_dst         = (32, 39)
+    # cat4 SRC is the #multisrc 16-bit operand at [0:15]; low 8 bits hold
+    # the GPR / const slot used for the simple-gpr sub-table below.
+    c4_src         = (0, 15)
+    c4_src_gpr     = (0, 7)
+    c4_src_kind    = (8, 9)
+    c4_full_flag   = (52, 52)
+    c4_dst_conv    = (46, 46)
+    c4_sat_flag    = (42, 42)
+    c4_src_r       = (43, 43)
+    c4_ss_flag     = (44, 44)
+    c4_ul_flag     = (45, 45)
+    c4_repeat      = (40, 41)
 ;
 
 # Predicate-source operand reused across cat0 1-src / 2-src constructors.
@@ -402,5 +458,145 @@ Cat2Src2: "r"^c2_src2 is c2_src2
 {
     local tmp:4 = 0;
     tmp = tmp + c2_src2;
+    export tmp;
+}
+
+# ----------------------------------------------------------------------------
+# cat2 condition-code attached display name (#cond enum from ir3-common.xml).
+#   0=lt 1=le 2=gt 3=ge 4=eq 5=ne
+# Used by cmps.{f,u,s} / cmpv.{f,u,s} mnemonic suffixes.
+# ----------------------------------------------------------------------------
+attach names [ c2_cond ]
+    [ "lt" "le" "gt" "ge" "eq" "ne" "cond6" "cond7" ];
+
+# ----------------------------------------------------------------------------
+# cat3 pcodeops (M3). One per ternary-ALU mnemonic. The constructor carries
+# the operand bit-fields so the disassembler prints canonical Mesa
+# mnemonics; the pcodeops let downstream analysis track effects without
+# committing to a half/full register mapping yet.
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoMadU16;       # cat3 mad.u16
+define pcodeop AdrenoMadS16;       # cat3 mad.s16
+define pcodeop AdrenoMadU24;       # cat3 mad.u24
+define pcodeop AdrenoMadS24;       # cat3 mad.s24
+define pcodeop AdrenoMadF16;       # cat3 mad.f16
+define pcodeop AdrenoMadF32;       # cat3 mad.f32
+define pcodeop AdrenoMadshU16;     # cat3 madsh.u16
+define pcodeop AdrenoMadshM16;     # cat3 madsh.m16
+define pcodeop AdrenoSelB16;       # cat3 sel.b16
+define pcodeop AdrenoSelB32;       # cat3 sel.b32
+define pcodeop AdrenoSelS16;       # cat3 sel.s16
+define pcodeop AdrenoSelS32;       # cat3 sel.s32
+define pcodeop AdrenoSelF16;       # cat3 sel.f16
+define pcodeop AdrenoSelF32;       # cat3 sel.f32
+define pcodeop AdrenoSadS16;       # cat3 sad.s16
+define pcodeop AdrenoSadS32;       # cat3 sad.s32
+define pcodeop AdrenoShrm;         # cat3-alt shrm: (src2 >> src1) & src3
+define pcodeop AdrenoShlm;         # cat3-alt shlm: (src2 << src1) & src3
+define pcodeop AdrenoShrg;         # cat3-alt shrg: (src2 >> src1) | src3
+define pcodeop AdrenoShlg;         # cat3-alt shlg: (src2 << src1) | src3
+define pcodeop AdrenoAndg;         # cat3-alt andg: (src2 & src1) | src3
+define pcodeop AdrenoDp2acc;       # cat3 dp2acc (i8/u8 vec2 dot + accum)
+define pcodeop AdrenoDp4acc;       # cat3 dp4acc (i8/u8 vec4 dot + accum)
+define pcodeop AdrenoWmm;          # cat3 wmm (weighted matrix multiply)
+define pcodeop AdrenoWmmAccu;      # cat3 wmm.accu
+
+# ----------------------------------------------------------------------------
+# cat4 pcodeops (M3) -- SFU / transcendental ops.
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoRcp;          # cat4 rcp
+define pcodeop AdrenoRsq;          # cat4 rsq
+define pcodeop AdrenoLog2;         # cat4 log2
+define pcodeop AdrenoExp2;         # cat4 exp2
+define pcodeop AdrenoSin;          # cat4 sin
+define pcodeop AdrenoCos;          # cat4 cos
+define pcodeop AdrenoSqrt;         # cat4 sqrt
+define pcodeop AdrenoHrsq;         # cat4 hrsq (half-precision rsq)
+define pcodeop AdrenoHlog2;        # cat4 hlog2
+define pcodeop AdrenoHexp2;        # cat4 hexp2
+
+# ----------------------------------------------------------------------------
+# cat2 cmp pcodeops (M3) -- cmps/cmpv extracted out of the cat2 fallback.
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoCmpsF;        # cat2 cmps.f.<cond>
+define pcodeop AdrenoCmpsU;        # cat2 cmps.u.<cond>
+define pcodeop AdrenoCmpsS;        # cat2 cmps.s.<cond>
+define pcodeop AdrenoCmpvF;        # cat2 cmpv.f.<cond>
+define pcodeop AdrenoCmpvU;        # cat2 cmpv.u.<cond>
+define pcodeop AdrenoCmpvS;        # cat2 cmpv.s.<cond>
+
+# ----------------------------------------------------------------------------
+# cat3 destination GPR display. Uniform 4-byte export.
+# ----------------------------------------------------------------------------
+Cat3Dst: "r"^c3_dst is c3_dst
+{
+    local tmp:4 = 0;
+    tmp = tmp + c3_dst;
+    export tmp;
+}
+
+# cat3 SRC2 (8-bit GPR slot at [47:54]).
+Cat3Src2: "r"^c3_src2 is c3_src2
+{
+    local tmp:4 = 0;
+    tmp = tmp + c3_src2;
+    export tmp;
+}
+
+# cat3 SRC1 / SRC3 sub-tables (#cat3-src). Each is 13 bits with embedded
+# kind discriminants:
+#   pattern [8:9]=00, [11:12]=00 -> #cat3-src-gpr (bit 10 is LAST flag)
+#   pattern [11:12]=01           -> #cat3-src-relative (gpr or const)
+#   pattern  bit 12=1            -> #cat3-src-const-or-immed
+#   pattern [8:12]=00111         -> #cat3-src-flut (a7xx+)
+#   pattern [8:12]=00110         -> #cat3-src-alt-immed (a7xx+)
+# We provide a simple "r"-form for the dominant GPR case and a fallback
+# that prints the raw 13-bit field for the rarer kinds, so disassembly
+# always advances.
+Cat3Src1: "r"^c3_src1_gpr is c3_src1_pat8_9=0b00 & c3_src1_pat11_12=0b00 & c3_src1_gpr
+{
+    local tmp:4 = 0;
+    tmp = tmp + c3_src1_gpr;
+    export tmp;
+}
+Cat3Src1: c3_src1 is c3_src1
+{
+    local tmp:4 = c3_src1;
+    export tmp;
+}
+
+Cat3Src3: "r"^c3_src3_gpr is c3_src3_pat24_25=0b00 & c3_src3_pat27_28=0b00 & c3_src3_gpr
+{
+    local tmp:4 = 0;
+    tmp = tmp + c3_src3_gpr;
+    export tmp;
+}
+Cat3Src3: c3_src3 is c3_src3
+{
+    local tmp:4 = c3_src3;
+    export tmp;
+}
+
+# ----------------------------------------------------------------------------
+# cat4 destination / source GPR sub-tables. cat4 has a single source
+# operand (#multisrc) at [0:15]; we surface the GPR form for the dominant
+# case and a raw-field fallback for const / immed kinds.
+# ----------------------------------------------------------------------------
+Cat4Dst: "r"^c4_dst is c4_dst
+{
+    local tmp:4 = 0;
+    tmp = tmp + c4_dst;
+    export tmp;
+}
+
+Cat4Src: "r"^c4_src_gpr is c4_src_kind=0b00 & c4_src_gpr
+{
+    local tmp:4 = 0;
+    tmp = tmp + c4_src_gpr;
+    export tmp;
+}
+Cat4Src: c4_src is c4_src
+{
+    local tmp:4 = c4_src;
     export tmp;
 }

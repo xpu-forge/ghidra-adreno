@@ -1,13 +1,106 @@
 # ============================================================================
-# Adreno cat4 -- comparisons / mask ops (cmps, cmpv, sel-style).
+# Adreno cat4 -- Scalar Function Unit (SFU / EFU) ops: rcp / rsq / log2 /
+# exp2 / sin / cos / sqrt / hrsq / hlog2 / hexp2.
 #
-# Status: PLACEHOLDER. To be populated from src/freedreno/isa/ir3-cat4.xml.
-# Note: on some Freedreno write-ups cat4 is documented as "SFU" (rcp/rsq/
-# log2/exp2/sin/cos/sqrt); on current Mesa main these live in cat4 along
-# with comparisons. Treat the two views as equivalent.
+# Status: M3 implementation. Encoding transcribed from
+# src/freedreno/isa/ir3-cat4.xml in Mesa.
+#
+# Cat4 instruction word layout (bits relative to the 64-bit ir3 instr):
+#   [63:61] = 100                   cat selector
+#   [60]    SY                      sync wait flag
+#   [59]    JP                      jump-point flag
+#   [53:58] OPC                     6-bit sub-opcode (one per cat4 mnemonic)
+#   [52]    FULL                    full-precision source flag
+#   [46]    DST_CONV                dst opposite precision from src
+#   [45]    UL                      (ul) update-later flag
+#   [44]    SS                      (ss) scalar-sync flag
+#   [43]    SRC_R                   src (r)/repeat flag
+#   [42]    SAT                     (sat) saturate flag
+#   [40:41] REPEAT                  (rptN) repeat count
+#   [32:39] DST                     8-bit destination GPR
+#   [0:15]  SRC                     16-bit #multisrc operand
+#
+# Note: in earlier Freedreno documents the cat4 slot was sometimes labelled
+# as "comparisons"; current Mesa main reserves cat4 for SFU/transcendentals
+# and cmps.* / cmpv.* live as cat2 sub-opcodes. The cmps/cmpv extraction
+# is in adreno_cat2.sinc.
 # ============================================================================
 
-:cat4_unk is cat=0b100
+# rcp Rd, Rs -- OPC=000000. Reciprocal.
+:"rcp" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b000000 & Cat4Dst & Cat4Src
+{
+    AdrenoRcp(Cat4Src);
+}
+
+# rsq Rd, Rs -- OPC=000001. Reciprocal square root.
+:"rsq" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b000001 & Cat4Dst & Cat4Src
+{
+    AdrenoRsq(Cat4Src);
+}
+
+# log2 Rd, Rs -- OPC=000010. Base-2 logarithm.
+:"log2" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b000010 & Cat4Dst & Cat4Src
+{
+    AdrenoLog2(Cat4Src);
+}
+
+# exp2 Rd, Rs -- OPC=000011. Base-2 exponential.
+:"exp2" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b000011 & Cat4Dst & Cat4Src
+{
+    AdrenoExp2(Cat4Src);
+}
+
+# sin Rd, Rs -- OPC=000100.
+:"sin" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b000100 & Cat4Dst & Cat4Src
+{
+    AdrenoSin(Cat4Src);
+}
+
+# cos Rd, Rs -- OPC=000101.
+:"cos" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b000101 & Cat4Dst & Cat4Src
+{
+    AdrenoCos(Cat4Src);
+}
+
+# sqrt Rd, Rs -- OPC=000110. Square root.
+:"sqrt" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b000110 & Cat4Dst & Cat4Src
+{
+    AdrenoSqrt(Cat4Src);
+}
+
+# hrsq Rd, Rs -- OPC=001001. Half-precision rsq.
+:"hrsq" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b001001 & Cat4Dst & Cat4Src
+{
+    AdrenoHrsq(Cat4Src);
+}
+
+# hlog2 Rd, Rs -- OPC=001010. Half-precision log2.
+:"hlog2" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b001010 & Cat4Dst & Cat4Src
+{
+    AdrenoHlog2(Cat4Src);
+}
+
+# hexp2 Rd, Rs -- OPC=001011. Half-precision exp2.
+:"hexp2" Cat4Dst, Cat4Src
+    is cat=0b100 & c4_opc=0b001011 & Cat4Dst & Cat4Src
+{
+    AdrenoHexp2(Cat4Src);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for any cat4 OPC not individually decoded (reserved opcodes /
+# A7xx+ additions).
+# ----------------------------------------------------------------------------
+:cat4 is cat=0b100
 {
     AdrenoCat4();
 }

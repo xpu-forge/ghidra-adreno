@@ -90,4 +90,51 @@ opcode_hex,decimal,mnemonic,category,opc_hi_bit51,opc_lo,brtype,operands,descrip
 0x3D,61,cbits.b,cat2,,,,"Rd,Rs1",Count set bits (popcount),Mesa src/freedreno/isa/ir3-cat2.xml
 0x3E,62,shb,cat2,,,,"Rd,Rs1,Rs2",Shift-bit (undocumented),Mesa src/freedreno/isa/ir3-cat2.xml
 0x3F,63,msad,cat2,,,,"Rd,Rs1,Rs2",Mixed sum of absolute differences,Mesa src/freedreno/isa/ir3-cat2.xml
+0x05,5,cmps.f,cat2,,0b000101,,"Rd,Rs1,Rs2",Float compare-set on COND[48:50] (lt/le/gt/ge/eq/ne),Mesa src/freedreno/isa/ir3-cat2.xml#cmps.f
+0x07,7,cmpv.f,cat2,,0b000111,,"Rd,Rs1,Rs2",Float compare-vector on COND[48:50],Mesa src/freedreno/isa/ir3-cat2.xml#cmpv.f
+0x14,20,cmps.u,cat2,,0b010100,,"Rd,Rs1,Rs2",Unsigned compare-set on COND[48:50],Mesa src/freedreno/isa/ir3-cat2.xml#cmps.u
+0x15,21,cmps.s,cat2,,0b010101,,"Rd,Rs1,Rs2",Signed compare-set on COND[48:50],Mesa src/freedreno/isa/ir3-cat2.xml#cmps.s
+0x21,33,cmpv.u,cat2,,0b100001,,"Rd,Rs1,Rs2",Unsigned compare-vector on COND[48:50],Mesa src/freedreno/isa/ir3-cat2.xml#cmpv.u
+0x22,34,cmpv.s,cat2,,0b100010,,"Rd,Rs1,Rs2",Signed compare-vector on COND[48:50],Mesa src/freedreno/isa/ir3-cat2.xml#cmpv.s
 ,,cat2,cat2,,,,,Fallback: any cat2 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat2.xml
+0x00,0,mad.u16,cat3,,0b0000,,"Rd,Rs1,Rs2,Rs3",Unsigned 16-bit multiply-add (AL OP=0),Mesa src/freedreno/isa/ir3-cat3.xml#mad.u16
+0x01,1,madsh.u16,cat3,,0b0001,,"Rd,Rs1,Rs2,Rs3",Unsigned 16-bit multiply-add-shift (AL OP=0),Mesa src/freedreno/isa/ir3-cat3.xml#madsh.u16
+0x02,2,mad.s16,cat3,,0b0010,,"Rd,Rs1,Rs2,Rs3",Signed 16-bit multiply-add (AL OP=0),Mesa src/freedreno/isa/ir3-cat3.xml#mad.s16
+0x03,3,madsh.m16,cat3,,0b0011,,"Rd,Rs1,Rs2,Rs3",Mixed-sign 16-bit multiply-add-shift,Mesa src/freedreno/isa/ir3-cat3.xml#madsh.m16
+0x04,4,mad.u24,cat3,,0b0100,,"Rd,Rs1,Rs2,Rs3",Unsigned 24-bit multiply-add,Mesa src/freedreno/isa/ir3-cat3.xml#mad.u24
+0x05,5,mad.s24,cat3,,0b0101,,"Rd,Rs1,Rs2,Rs3",Signed 24-bit multiply-add,Mesa src/freedreno/isa/ir3-cat3.xml#mad.s24
+0x06,6,mad.f16,cat3,,0b0110,,"Rd,Rs1,Rs2,Rs3",Half-precision FMA,Mesa src/freedreno/isa/ir3-cat3.xml#mad.f16
+0x07,7,mad.f32,cat3,,0b0111,,"Rd,Rs1,Rs2,Rs3",Single-precision FMA,Mesa src/freedreno/isa/ir3-cat3.xml#mad.f32
+0x08,8,sel.b16,cat3,,0b1000,,"Rd,Rs1,Rs2,Rs3",16-bit bool select,Mesa src/freedreno/isa/ir3-cat3.xml#sel.b16
+0x09,9,sel.b32,cat3,,0b1001,,"Rd,Rs1,Rs2,Rs3",32-bit bool select,Mesa src/freedreno/isa/ir3-cat3.xml#sel.b32
+0x0A,10,sel.s16,cat3,,0b1010,,"Rd,Rs1,Rs2,Rs3",16-bit signed select,Mesa src/freedreno/isa/ir3-cat3.xml#sel.s16
+0x0B,11,sel.s32,cat3,,0b1011,,"Rd,Rs1,Rs2,Rs3",32-bit signed select,Mesa src/freedreno/isa/ir3-cat3.xml#sel.s32
+0x0C,12,sel.f16,cat3,,0b1100,,"Rd,Rs1,Rs2,Rs3",16-bit float select,Mesa src/freedreno/isa/ir3-cat3.xml#sel.f16
+0x0D,13,sel.f32,cat3,,0b1101,,"Rd,Rs1,Rs2,Rs3",32-bit float select,Mesa src/freedreno/isa/ir3-cat3.xml#sel.f32
+0x0E,14,sad.s16,cat3,,0b1110,,"Rd,Rs1,Rs2,Rs3",16-bit sum-of-absolute-differences,Mesa src/freedreno/isa/ir3-cat3.xml#sad.s16
+0x0F,15,sad.s32,cat3,,0b1111,,"Rd,Rs1,Rs2,Rs3",32-bit sum-of-absolute-differences,Mesa src/freedreno/isa/ir3-cat3.xml#sad.s32
+0x08,8,shrm,cat3,,0b1000,,"Rd,Rs1,Rs2,Rs3",(src2 >> src1) & src3 (AL OP=1),Mesa src/freedreno/isa/ir3-cat3.xml#shrm
+0x09,9,shlm,cat3,,0b1001,,"Rd,Rs1,Rs2,Rs3",(src2 << src1) & src3 (AL OP=1),Mesa src/freedreno/isa/ir3-cat3.xml#shlm
+0x0A,10,shrg,cat3,,0b1010,,"Rd,Rs1,Rs2,Rs3",(src2 >> src1) | src3 (AL OP=1),Mesa src/freedreno/isa/ir3-cat3.xml#shrg
+0x0B,11,shlg,cat3,,0b1011,,"Rd,Rs1,Rs2,Rs3",(src2 << src1) | src3 (AL OP=1),Mesa src/freedreno/isa/ir3-cat3.xml#shlg
+0x0C,12,andg,cat3,,0b1100,,"Rd,Rs1,Rs2,Rs3",(src2 & src1) | src3 (AL OP=1),Mesa src/freedreno/isa/ir3-cat3.xml#andg
+0x0D,13,dp2acc,cat3,,0b1101,,"Rd,Rs1,Rs2,Rs3",i8/u8 vec2 dot-product with accumulator,Mesa src/freedreno/isa/ir3-cat3.xml#dp2acc
+0x0D,13,dp4acc,cat3,,0b1101,,"Rd,Rs1,Rs2,Rs3",i8/u8 vec4 dot-product with accumulator,Mesa src/freedreno/isa/ir3-cat3.xml#dp4acc
+0x0E,14,wmm,cat3,,0b1110,,"Rd,Rs1,Rs2,Rs3",Weighted matrix multiply,Mesa src/freedreno/isa/ir3-cat3.xml#wmm
+0x0E,14,wmm.accu,cat3,,0b1110,,"Rd,Rs1,Rs2,Rs3",Weighted matrix multiply with accumulation,Mesa src/freedreno/isa/ir3-cat3.xml#wmm.accu
+0x04,4,mad.f16.mul2,cat3,,0b0100,,"Rd,Rs1,Rs2,Rs3",Half-precision FMA x2 (A7xx+),Mesa src/freedreno/isa/ir3-cat3.xml#mad.f16.mul2
+0x05,5,mad.f32.mul2,cat3,,0b0101,,"Rd,Rs1,Rs2,Rs3",Single-precision FMA x2 (A7xx+),Mesa src/freedreno/isa/ir3-cat3.xml#mad.f32.mul2
+0x06,6,mad.f16.div2,cat3,,0b0110,,"Rd,Rs1,Rs2,Rs3",Half-precision FMA /2 (A7xx+),Mesa src/freedreno/isa/ir3-cat3.xml#mad.f16.div2
+0x07,7,mad.f32.div2,cat3,,0b0111,,"Rd,Rs1,Rs2,Rs3",Single-precision FMA /2 (A7xx+),Mesa src/freedreno/isa/ir3-cat3.xml#mad.f32.div2
+,,cat3,cat3,,,,,Fallback: any cat3 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat3.xml
+0x00,0,rcp,cat4,,0b000000,,"Rd,Rs",Reciprocal,Mesa src/freedreno/isa/ir3-cat4.xml#rcp
+0x01,1,rsq,cat4,,0b000001,,"Rd,Rs",Reciprocal square root,Mesa src/freedreno/isa/ir3-cat4.xml#rsq
+0x02,2,log2,cat4,,0b000010,,"Rd,Rs",Base-2 logarithm,Mesa src/freedreno/isa/ir3-cat4.xml#log2
+0x03,3,exp2,cat4,,0b000011,,"Rd,Rs",Base-2 exponential,Mesa src/freedreno/isa/ir3-cat4.xml#exp2
+0x04,4,sin,cat4,,0b000100,,"Rd,Rs",Sine,Mesa src/freedreno/isa/ir3-cat4.xml#sin
+0x05,5,cos,cat4,,0b000101,,"Rd,Rs",Cosine,Mesa src/freedreno/isa/ir3-cat4.xml#cos
+0x06,6,sqrt,cat4,,0b000110,,"Rd,Rs",Square root,Mesa src/freedreno/isa/ir3-cat4.xml#sqrt
+0x09,9,hrsq,cat4,,0b001001,,"Rd,Rs",Half-precision reciprocal square root,Mesa src/freedreno/isa/ir3-cat4.xml#hrsq
+0x0A,10,hlog2,cat4,,0b001010,,"Rd,Rs",Half-precision log2,Mesa src/freedreno/isa/ir3-cat4.xml#hlog2
+0x0B,11,hexp2,cat4,,0b001011,,"Rd,Rs",Half-precision exp2,Mesa src/freedreno/isa/ir3-cat4.xml#hexp2
+,,cat4,cat4,,,,,Fallback: any cat4 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat4.xml
