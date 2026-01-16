@@ -47,11 +47,13 @@ define alignment=4;
 # shared    : workgroup-shared / LDS-equivalent (compute shaders)
 # private   : per-thread private memory
 # texture   : opaque texture/sampler descriptor space (cat5 references)
+# image     : storage image / IBO / SSBO buffer view (cat6 ldib/stib/atomic.b.*)
 define space global    type=ram_space size=4 default;
 define space constants type=ram_space size=4;
 define space shared    type=ram_space size=4;
 define space private   type=ram_space size=4;
 define space texture   type=ram_space size=4;
+define space image     type=ram_space size=4;
 define space register  type=register_space size=4;
 
 # ----------------------------------------------------------------------------
@@ -326,6 +328,63 @@ define token instr64(64)
     c4_ss_flag     = (44, 44)
     c4_ul_flag     = (45, 45)
     c4_repeat      = (40, 41)
+
+    # ------------------------------------------------------------------
+    # cat5 fields (transcribed from ir3-cat5.xml).
+    # ------------------------------------------------------------------
+    # cat5 5-bit OPC at [54:58].
+    c5_opc         = (54, 58)
+    c5_full_flag   = (0, 0)         # FULL precision flag
+    c5_src1        = (1, 8)         # SRC1 (#cat5-src1, 8 bits)
+    c5_src2        = (9, 16)        # SRC2 (#cat5-src2, 8 bits)
+    c5_clp_flag    = (18, 18)       # .clp clamp flag (tex sub-tree)
+    c5_samp        = (21, 24)       # SAMP descriptor index (4 bits)
+    c5_tex         = (25, 31)       # TEX  descriptor index (7 bits)
+    c5_dst         = (32, 39)       # destination GPR
+    c5_wrmask      = (40, 43)       # WRMASK 4-bit component mask
+    c5_type        = (44, 46)       # #type enum (f16/f32/u16/u32/s16/s32/u8/s8)
+    c5_3d_flag     = (48, 48)       # .3d flag
+    c5_a_flag      = (49, 49)       # .a (array) flag
+    c5_sv_flag     = (50, 50)       # .s (shadow) flag (tex sub-tree)
+    c5_s2en_flag   = (51, 51)       # S2EN/bindless mode flag
+    c5_o_flag      = (52, 52)       # .o (offset) flag (tex sub-tree)
+    c5_p_flag      = (53, 53)       # .p (projective) flag (tex sub-tree)
+
+    # ------------------------------------------------------------------
+    # cat6 fields (transcribed from ir3-cat6.xml).
+    # ------------------------------------------------------------------
+    # cat6 primary 5-bit OPC at [54:58]; a6xx-base sub-encodings repurpose
+    # bits [14:19] as a 6-bit sub-OPC (ldc / stib.b / ldib.b / atomic.b.* /
+    # getspid / getwid / getfiberid / resinfo.b / resbase / shfl).
+    c6_opc         = (54, 58)
+    c6_sub_opc     = (14, 19)       # a6xx-base 6-bit OPC at [14:19]
+    c6_g_flag      = (52, 52)       # ".g" global atomics ([52]=1)
+    c6_uav_im      = (53, 53)       # UAV immediate flag (a6xx-base atomics)
+    c6_sel_lo      = (52, 53)       # [52:53] 2-bit selector for a6xx-base
+    c6_type        = (49, 51)       # type field (cat6-a3xx encodings)
+    c6_dst         = (32, 39)       # destination GPR
+    c6_src         = (14, 21)       # SRC GPR for a3xx-style loads
+    c6_src1_atom   = (1, 8)         # SRC1 (GPR) for atomic/store a6xx-base
+    c6_src2_atom   = (24, 31)       # SRC2 (GPR) for atomic/store a6xx-base
+    c6_uav         = (41, 48)       # UAV (image/ssbo) descriptor field
+    c6_size        = (24, 26)       # SIZE (#vec components) for ldg/stg
+    c6_off13       = (1, 13) signed # signed 13-bit offset (ldg / ldl / ldp)
+    c6_ldc_offset  = (9, 10)        # ldc OFFSET (D_MINUS_ONE)
+
+    # ------------------------------------------------------------------
+    # cat7 fields (transcribed from ir3-cat7.xml).
+    # ------------------------------------------------------------------
+    # cat7 4-bit OPC at [55:58].
+    c7_opc         = (55, 58)
+    # cat7-barrier flag bits.
+    c7_w_flag      = (51, 51)       # .w write barrier
+    c7_r_flag      = (52, 52)       # .r read barrier
+    c7_l_flag      = (53, 53)       # .l local-scope barrier
+    c7_g_flag      = (54, 54)       # .g global-scope barrier
+    # cat7-data (dccln / dcinv / dcflu) TYPE selector.
+    c7_dctype      = (51, 51)       # 0=.shr 1=.all
+    # cat7 sleep duration.
+    c7_sleep_dur   = (51, 51)       # 0=.s short 1=.l long
 ;
 
 # Predicate-source operand reused across cat0 1-src / 2-src constructors.
@@ -600,3 +659,214 @@ Cat4Src: c4_src is c4_src
     local tmp:4 = c4_src;
     export tmp;
 }
+
+# ----------------------------------------------------------------------------
+# cat5 (texture/sampler) pcodeops -- M4.
+# Sampler/texture descriptor model is abstract; each constructor calls one
+# of these pcodeops with the sampler/texture indices and source register(s)
+# so Ghidra's downstream analysis can track the descriptor-bound effect.
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoIsam;         # cat5 isam (integer sample, 1D)
+define pcodeop AdrenoIsaml;        # cat5 isaml (integer sample, LOD)
+define pcodeop AdrenoIsamm;        # cat5 isamm
+define pcodeop AdrenoSam;          # cat5 sam (sampler)
+define pcodeop AdrenoSamb;         # cat5 samb (with bias)
+define pcodeop AdrenoSaml;         # cat5 saml (with LOD)
+define pcodeop AdrenoSamgq;        # cat5 samgq (gather quad)
+define pcodeop AdrenoGetLod;       # cat5 getlod (LOD query)
+define pcodeop AdrenoConv;         # cat5 conv (texture data conversion)
+define pcodeop AdrenoConvm;        # cat5 convm
+define pcodeop AdrenoGetSize;      # cat5 getsize
+define pcodeop AdrenoGetBuf;       # cat5 getbuf
+define pcodeop AdrenoGetPos;       # cat5 getpos
+define pcodeop AdrenoGetInfo;      # cat5 getinfo
+define pcodeop AdrenoDsx;          # cat5 dsx (derivative in X)
+define pcodeop AdrenoDsy;          # cat5 dsy (derivative in Y)
+define pcodeop AdrenoDsxpp;        # cat5 dsxpp.1 (derivative-plus-plus X)
+define pcodeop AdrenoDsypp;        # cat5 dsypp.1
+define pcodeop AdrenoGather4r;     # cat5 gather4r
+define pcodeop AdrenoGather4g;     # cat5 gather4g
+define pcodeop AdrenoGather4b;     # cat5 gather4b
+define pcodeop AdrenoGather4a;     # cat5 gather4a
+define pcodeop AdrenoRgetPos;      # cat5 rgetpos
+define pcodeop AdrenoRgetInfo;     # cat5 rgetinfo
+define pcodeop AdrenoTcinv;        # cat5 tcinv (texture cache invalidate)
+define pcodeop AdrenoBrcst;        # cat5 brcst.active (broadcast)
+define pcodeop AdrenoQuadShuffle;  # cat5 quad_shuffle.*
+
+# ----------------------------------------------------------------------------
+# cat6 (memory) pcodeops -- M4. Per-mnemonic side-effect ops; address-space
+# tagging happens by storing to the right Ghidra space inside the
+# constructor body (see adreno_cat6.sinc).
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoLdg;          # cat6 ldg (load global)
+define pcodeop AdrenoLdgA;         # cat6 ldg.a (load global, addrcalc)
+define pcodeop AdrenoLdgK;         # cat6 ldg.k (load global constant)
+define pcodeop AdrenoStg;          # cat6 stg (store global)
+define pcodeop AdrenoStgA;         # cat6 stg.a
+define pcodeop AdrenoLdl;          # cat6 ldl (load local/shared)
+define pcodeop AdrenoLdp;          # cat6 ldp (load private)
+define pcodeop AdrenoLdlw;         # cat6 ldlw (load local wave)
+define pcodeop AdrenoLdlv;         # cat6 ldlv (load local varying)
+define pcodeop AdrenoStl;          # cat6 stl (store local/shared)
+define pcodeop AdrenoStp;          # cat6 stp (store private)
+define pcodeop AdrenoStlw;         # cat6 stlw
+define pcodeop AdrenoStc;          # cat6 stc (store const)
+define pcodeop AdrenoStsc;         # cat6 stsc (store shared const, a7xx)
+define pcodeop AdrenoResinfo;      # cat6 resinfo (legacy)
+define pcodeop AdrenoResinfoB;     # cat6 resinfo.b (bindless)
+define pcodeop AdrenoResbase;      # cat6 resbase (a7xx)
+define pcodeop AdrenoLdc;          # cat6 ldc (UBO load)
+define pcodeop AdrenoLdcK;         # cat6 ldc.k
+define pcodeop AdrenoLdib;         # cat6 ldib (a5xx)
+define pcodeop AdrenoStib;         # cat6 stib (a5xx)
+define pcodeop AdrenoLdibB;        # cat6 ldib.b (a6xx bindless)
+define pcodeop AdrenoStibB;        # cat6 stib.b (a6xx bindless)
+define pcodeop AdrenoLdgb;         # cat6 ldgb
+define pcodeop AdrenoStgb;         # cat6 stgb
+define pcodeop AdrenoAtomicAdd;    # cat6 atomic.add (shared)
+define pcodeop AdrenoAtomicSub;
+define pcodeop AdrenoAtomicXchg;
+define pcodeop AdrenoAtomicInc;
+define pcodeop AdrenoAtomicDec;
+define pcodeop AdrenoAtomicCmpxchg;
+define pcodeop AdrenoAtomicMin;
+define pcodeop AdrenoAtomicMax;
+define pcodeop AdrenoAtomicAnd;
+define pcodeop AdrenoAtomicOr;
+define pcodeop AdrenoAtomicXor;
+define pcodeop AdrenoAtomicSAdd;   # cat6 atomic.s.* (pre-a6xx SSBO)
+define pcodeop AdrenoAtomicSSub;
+define pcodeop AdrenoAtomicSXchg;
+define pcodeop AdrenoAtomicSInc;
+define pcodeop AdrenoAtomicSDec;
+define pcodeop AdrenoAtomicSCmpxchg;
+define pcodeop AdrenoAtomicSMin;
+define pcodeop AdrenoAtomicSMax;
+define pcodeop AdrenoAtomicSAnd;
+define pcodeop AdrenoAtomicSOr;
+define pcodeop AdrenoAtomicSXor;
+define pcodeop AdrenoAtomicGAdd;   # cat6 atomic.g.* (a6xx global iova atomics)
+define pcodeop AdrenoAtomicGSub;
+define pcodeop AdrenoAtomicGXchg;
+define pcodeop AdrenoAtomicGInc;
+define pcodeop AdrenoAtomicGDec;
+define pcodeop AdrenoAtomicGCmpxchg;
+define pcodeop AdrenoAtomicGMin;
+define pcodeop AdrenoAtomicGMax;
+define pcodeop AdrenoAtomicGAnd;
+define pcodeop AdrenoAtomicGOr;
+define pcodeop AdrenoAtomicGXor;
+define pcodeop AdrenoAtomicBAdd;   # cat6 atomic.b.* (a6xx IBO bindless)
+define pcodeop AdrenoAtomicBSub;
+define pcodeop AdrenoAtomicBXchg;
+define pcodeop AdrenoAtomicBCmpxchg;
+define pcodeop AdrenoAtomicBMin;
+define pcodeop AdrenoAtomicBMax;
+define pcodeop AdrenoAtomicBAnd;
+define pcodeop AdrenoAtomicBOr;
+define pcodeop AdrenoAtomicBXor;
+define pcodeop AdrenoGetSpid;      # cat6 getspid (shader-processor id)
+define pcodeop AdrenoGetWid;       # cat6 getwid (wavefront id)
+define pcodeop AdrenoGetFiberId;   # cat6 getfiberid (subgroup invocation)
+define pcodeop AdrenoRayIntersect; # cat6 ray_intersection (a7xx)
+define pcodeop AdrenoShfl;         # cat6 shfl (subgroup shuffle)
+define pcodeop AdrenoPrefetch;     # cat6 prefetch (analyzer hint)
+
+# ----------------------------------------------------------------------------
+# cat7 (barrier / cache / sync) pcodeops -- M4.
+# ----------------------------------------------------------------------------
+define pcodeop AdrenoBar;          # cat7 bar (workgroup barrier)
+define pcodeop AdrenoFence;        # cat7 fence (memory fence; G/L/R/W flags)
+define pcodeop AdrenoSleep;        # cat7 sleep
+define pcodeop AdrenoIcinv;        # cat7 icinv (icache invalidate)
+define pcodeop AdrenoDccln;        # cat7 dccln (dcache clean)
+define pcodeop AdrenoDcinv;        # cat7 dcinv (dcache invalidate)
+define pcodeop AdrenoDcflu;        # cat7 dcflu (dcache flush)
+define pcodeop AdrenoCcinv;        # cat7 ccinv (workgroup cache invalidate, a7xx)
+define pcodeop AdrenoLock;         # cat7 lock (a7xx)
+define pcodeop AdrenoUnlock;       # cat7 unlock (a7xx)
+
+# ----------------------------------------------------------------------------
+# cat5 destination / sampler / texture sub-tables. Uniform 4-byte export so
+# the per-mnemonic constructors compose with pcodeop calls cleanly.
+# ----------------------------------------------------------------------------
+Cat5Dst: "r"^c5_dst is c5_dst
+{
+    local tmp:4 = 0;
+    tmp = tmp + c5_dst;
+    export tmp;
+}
+Cat5Src1: "r"^c5_src1 is c5_src1
+{
+    local tmp:4 = 0;
+    tmp = tmp + c5_src1;
+    export tmp;
+}
+Cat5Src2: "r"^c5_src2 is c5_src2
+{
+    local tmp:4 = 0;
+    tmp = tmp + c5_src2;
+    export tmp;
+}
+Cat5Samp: "s#"^c5_samp is c5_samp
+{
+    local tmp:4 = 0;
+    tmp = tmp + c5_samp;
+    export tmp;
+}
+Cat5Tex: "t#"^c5_tex is c5_tex
+{
+    local tmp:4 = 0;
+    tmp = tmp + c5_tex;
+    export tmp;
+}
+
+# ----------------------------------------------------------------------------
+# cat5 type attached display name (#type enum, reused on c5_type).
+# ----------------------------------------------------------------------------
+attach names [ c5_type ]
+    [ "f16" "f32" "u16" "u32" "s16" "s32" "u8" "s8" ];
+
+# ----------------------------------------------------------------------------
+# cat6 destination / source sub-tables.
+# ----------------------------------------------------------------------------
+Cat6Dst: "r"^c6_dst is c6_dst
+{
+    local tmp:4 = 0;
+    tmp = tmp + c6_dst;
+    export tmp;
+}
+Cat6Src: "r"^c6_src is c6_src
+{
+    local tmp:4 = 0;
+    tmp = tmp + c6_src;
+    export tmp;
+}
+Cat6SrcA: "r"^c6_src1_atom is c6_src1_atom
+{
+    local tmp:4 = 0;
+    tmp = tmp + c6_src1_atom;
+    export tmp;
+}
+Cat6SrcB: "r"^c6_src2_atom is c6_src2_atom
+{
+    local tmp:4 = 0;
+    tmp = tmp + c6_src2_atom;
+    export tmp;
+}
+Cat6Uav: "u#"^c6_uav is c6_uav
+{
+    local tmp:4 = 0;
+    tmp = tmp + c6_uav;
+    export tmp;
+}
+Cat6Off: c6_off13 is c6_off13
+{
+    local tmp:4 = c6_off13;
+    export tmp;
+}
+
+attach names [ c6_type ]
+    [ "f16" "f32" "u16" "u32" "s16" "s32" "u8" "s8" ];
+
