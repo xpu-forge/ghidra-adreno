@@ -1,12 +1,298 @@
 # ============================================================================
-# Adreno cat5 -- texture / sampler (sam, isam, getsize, getinfo...).
+# Adreno cat5 -- texture / sampler ops (sam family, isam family, getlod,
+# getsize, getbuf, getpos, getinfo, derivative ops dsx/dsy/dsxpp.1/dsypp.1,
+# gather4, quad shuffle / broadcast, tcinv).
 #
-# Status: PLACEHOLDER. cat5 instructions consume sampler+texture descriptor
-# handles, not raw memory addresses. Encoding to be transcribed from
-# src/freedreno/isa/ir3-cat5.xml in a future milestone.
+# Status: M4 implementation. Encoding transcribed from
+# src/freedreno/isa/ir3-cat5.xml in Mesa main.
+#
+# Cat5 instruction word layout (bits relative to the 64-bit ir3 instr):
+#   [63:61] = 101                   cat selector
+#   [60]    SY                      sync wait flag
+#   [59]    JP                      jump-point flag
+#   [54:58] OPC                     5-bit sub-opcode
+#   [53]    P                       .p projective flag (tex sub-tree)
+#   [52]    O                       .o offset flag (tex sub-tree)
+#   [51]    S2EN_BINDLESS           indirect / bindless mode flag
+#   [50]    SV                      .s (shadow) flag (tex sub-tree)
+#   [49]    A                       .a (array) flag
+#   [48]    3D                      .3d flag
+#   [44:46] TYPE                    #type (f16/f32/u16/u32/s16/s32/u8/s8)
+#   [40:43] WRMASK                  4-bit destination component mask
+#   [32:39] DST                     destination GPR
+#   [25:31] TEX                     texture descriptor index
+#   [21:24] SAMP                    sampler descriptor index
+#   [18]    CLP                     .clp clamp flag
+#   [9:16]  SRC2                    8-bit GPR (coords / offsets)
+#   [1:8]   SRC1                    8-bit GPR (coords)
+#   [0]     FULL                    FULL-precision flag
+#
+# Memory-space association: sam/isam/saml/samb/samgq/etc. and getlod/
+# getsize/getbuf/getpos/getinfo/gather4 read the `texture` address space
+# (opaque descriptor-driven sampling); rgetpos/rgetinfo and the
+# quad-shuffle/brcst family operate on `register` only. tcinv invalidates
+# `texture`/`image` caches and is modelled with a side-effect pcodeop.
+# All cat5 mnemonics share the cat=0b101 selector.
 # ============================================================================
 
-:cat5_unk is cat=0b101
+# ----------------------------------------------------------------------------
+# Tex-family (cat5-tex bitset): OPC in [54:58], typed display.
+# Each constructor calls a per-mnemonic pcodeop that reads the
+# `texture` address space at the sampler/tex descriptor index pair.
+# ----------------------------------------------------------------------------
+
+# isam (OPC=00000) -- integer sample (1D). ir3-cat5.xml#isam
+:"isam" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b00000
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoIsam(ea, Cat5Tex, Cat5Src1);
+}
+
+# isaml (OPC=00001). ir3-cat5.xml#isaml
+:"isaml" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b00001
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoIsaml(ea, Cat5Tex, Cat5Src1);
+}
+
+# isamm (OPC=00010). ir3-cat5.xml#isamm
+:"isamm" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b00010
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoIsamm(ea, Cat5Tex, Cat5Src1);
+}
+
+# sam (OPC=00011) -- sampler-bound sample. ir3-cat5.xml#sam
+:"sam" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b00011
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSam(ea, Cat5Tex, Cat5Src1);
+}
+
+# samb (OPC=00100) -- sample with bias. ir3-cat5.xml#samb
+:"samb" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1, Cat5Src2
+    is cat=0b101 & c5_opc=0b00100
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1 & Cat5Src2
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSamb(ea, Cat5Tex, Cat5Src1, Cat5Src2);
+}
+
+# saml (OPC=00101) -- sample with LOD. ir3-cat5.xml#saml
+:"saml" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1, Cat5Src2
+    is cat=0b101 & c5_opc=0b00101
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1 & Cat5Src2
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSaml(ea, Cat5Tex, Cat5Src1, Cat5Src2);
+}
+
+# samgq (OPC=00110) -- gather-quad sample. ir3-cat5.xml#samgq
+:"samgq" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b00110
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSamgq(ea, Cat5Tex, Cat5Src1);
+}
+
+# getlod (OPC=00111). ir3-cat5.xml#getlod
+:"getlod" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b00111
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGetLod(ea, Cat5Tex, Cat5Src1);
+}
+
+# conv (OPC=01000) -- texture-data conversion. ir3-cat5.xml#conv
+:"conv" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b01000
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoConv(ea, Cat5Tex, Cat5Src1);
+}
+
+# convm (OPC=01001). ir3-cat5.xml#convm
+:"convm" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b01001
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoConvm(ea, Cat5Tex, Cat5Src1);
+}
+
+# getsize (OPC=01010). ir3-cat5.xml#getsize
+:"getsize" Cat5Dst, Cat5Samp, Cat5Tex
+    is cat=0b101 & c5_opc=0b01010
+       & Cat5Dst & Cat5Samp & Cat5Tex
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGetSize(ea, Cat5Tex);
+}
+
+# getbuf (OPC=01011). ir3-cat5.xml#getbuf
+:"getbuf" Cat5Dst, Cat5Samp, Cat5Tex
+    is cat=0b101 & c5_opc=0b01011
+       & Cat5Dst & Cat5Samp & Cat5Tex
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGetBuf(ea, Cat5Tex);
+}
+
+# getpos (OPC=01100). ir3-cat5.xml#getpos
+:"getpos" Cat5Dst, Cat5Samp, Cat5Tex
+    is cat=0b101 & c5_opc=0b01100
+       & Cat5Dst & Cat5Samp & Cat5Tex
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGetPos(ea, Cat5Tex);
+}
+
+# getinfo (OPC=01101). ir3-cat5.xml#getinfo
+:"getinfo" Cat5Dst, Cat5Samp, Cat5Tex
+    is cat=0b101 & c5_opc=0b01101
+       & Cat5Dst & Cat5Samp & Cat5Tex
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGetInfo(ea, Cat5Tex);
+}
+
+# ----------------------------------------------------------------------------
+# Derivative ops -- cat5 in current Mesa (NOT cat4; see the M3 notes in PLAN.md).
+# ----------------------------------------------------------------------------
+
+# dsx (OPC=01110) -- partial-derivative in X. ir3-cat5.xml#dsx
+:"dsx" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b01110 & Cat5Dst & Cat5Src1
+{
+    AdrenoDsx(Cat5Src1);
+}
+
+# dsy (OPC=01111) -- partial-derivative in Y. ir3-cat5.xml#dsy
+:"dsy" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b01111 & Cat5Dst & Cat5Src1
+{
+    AdrenoDsy(Cat5Src1);
+}
+
+# dsxpp.1 (OPC=11000) -- pair-derivative X (formerly written dsxpp.macro
+# in older sources; current Mesa emits as dsxpp.1). ir3-cat5.xml#dsxpp.1
+:"dsxpp.1" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11000 & Cat5Dst & Cat5Src1
+{
+    AdrenoDsxpp(Cat5Src1);
+}
+
+# dsypp.1 (OPC=11001). ir3-cat5.xml#dsypp.1
+:"dsypp.1" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11001 & Cat5Dst & Cat5Src1
+{
+    AdrenoDsypp(Cat5Src1);
+}
+
+# ----------------------------------------------------------------------------
+# gather4 family (OPC=10000..10011). Each pulls one component from the
+# 2x2 footprint texel tap. ir3-cat5.xml#gather4{r,g,b,a}
+# ----------------------------------------------------------------------------
+
+:"gather4r" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10000
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGather4r(ea, Cat5Tex, Cat5Src1);
+}
+:"gather4g" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10001
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGather4g(ea, Cat5Tex, Cat5Src1);
+}
+:"gather4b" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10010
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGather4b(ea, Cat5Tex, Cat5Src1);
+}
+:"gather4a" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10011
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoGather4a(ea, Cat5Tex, Cat5Src1);
+}
+
+# samgp0/1/2/3 (OPC=10100..10111) -- gradient-parameter sample variants.
+# Folded into the gather4 family in older docs; current Mesa lists them
+# as samgp{0..3}. ir3-cat5.xml#samgp0..#samgp3
+:"samgp0" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10100
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSamgq(ea, Cat5Tex, Cat5Src1);
+}
+:"samgp1" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10101
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSamgq(ea, Cat5Tex, Cat5Src1);
+}
+:"samgp2" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10110
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSamgq(ea, Cat5Tex, Cat5Src1);
+}
+:"samgp3" Cat5Dst, Cat5Samp, Cat5Tex, Cat5Src1
+    is cat=0b101 & c5_opc=0b10111
+       & Cat5Dst & Cat5Samp & Cat5Tex & Cat5Src1
+{
+    local ea:4 = *[texture]:4 Cat5Samp;
+    AdrenoSamgq(ea, Cat5Tex, Cat5Src1);
+}
+
+# rgetpos / rgetinfo (OPC=11010 / 11011) -- ray-pos / ray-info queries.
+# ir3-cat5.xml#rgetpos #rgetinfo
+:"rgetpos" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11010 & Cat5Dst & Cat5Src1
+{
+    AdrenoRgetPos(Cat5Src1);
+}
+:"rgetinfo" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11011 & Cat5Dst & Cat5Src1
+{
+    AdrenoRgetInfo(Cat5Src1);
+}
+
+# tcinv (OPC=11100) -- texture-cache invalidate. Operand-free. The
+# ir3-cat5.xml#tcinv bitset extends #instruction directly (no cat5-tex
+# operand fields), but bit positions 54..58 and 61..63 still match.
+:"tcinv"
+    is cat=0b101 & c5_opc=0b11100
+{
+    AdrenoTcinv();
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat5 OPC values not individually decoded (brcst.active,
+# quad_shuffle.* variants, any reserved bits).
+# ----------------------------------------------------------------------------
+:cat5 is cat=0b101
 {
     AdrenoCat5();
 }
