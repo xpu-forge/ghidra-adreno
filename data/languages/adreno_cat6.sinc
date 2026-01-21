@@ -1,13 +1,453 @@
 # ============================================================================
 # Adreno cat6 -- memory (load/store, atomics, shared/local/global).
 #
-# Status: PLACEHOLDER. cat6 covers ldg/stg/ldl/stl/ldib/stib and the
-# atomic.* family. Address-space tagging in the constructors will let
-# Ghidra route accesses to the `global`/`shared`/`private`/`constants`
-# address spaces declared in adreno_base.sinc.
+# Status: M4 implementation. Encoding transcribed from
+# src/freedreno/isa/ir3-cat6.xml in Mesa main.
+# This file covers the most-used cat6 ops; less common bindless variants
+# and exotic flag combinations are intentionally deferred to M4b and are
+# tagged with TODO comments below.
+#
+# Cat6 instruction word layout (bits relative to the 64-bit ir3 instr):
+#   [63:61]  = 110                      cat selector
+#   [60]     SY                          sync wait flag
+#   [59]     JP                          jump-point flag
+#   [54:58]  OPC                         5-bit primary opcode
+#       00000 ldg / ldg.k                (a3xx-base load global)
+#       00001 ldl                        (load local/shared)
+#       00010 ldp                        (load private)
+#       00011 stg / stg.a                (store global)
+#       00100 stl                        (store local/shared)
+#       00101 stp                        (store private)
+#       01010 ldlw                       (load local-wave)
+#       01011 stlw                       (store local-wave)
+#       01111 resinfo / resinfo.b
+#       10000..11010                     atomic.* family (.add/.sub/.../.xor)
+#       11011 ldgb                       (load global buffer, a4xx/a5xx style)
+#       11100 stc                        (store constant file)
+#       11101 stsc                       (store shared constant, a7xx+)
+#       11111 ldlv                       (load local varying)
+#       a6xx-base ops repurpose [14:19] as a 6-bit sub-OPC and live at
+#       [52:53]=10 (ldc / stib.b / ldib.b / resinfo.b / resbase / getspid /
+#       getwid / getfiberid / shfl) or [52:53]=11 (atomic.b.*).
+#   [52:53]                              a6xx selector (00=a3xx-base, 10=a6xx
+#                                        load/get, 11=a6xx atomic-bindless)
+#   [49:51]  TYPE                        memory type
+#   [41:48]  UAV / SSBO / image binding  (or UBO descriptor for ldc)
+#   [32:39]  DST                         destination GPR
+#   [24:31]  SRC2                        src GPR (a6xx-base 2-src form)
+#   [14:21]  SRC                         src GPR (a3xx-base load form)
+#   [14:19]  a6xx sub-OPC
+#   [1:13]   signed 13-bit offset        (immediate ldg/ldl/ldp form)
+#   [1:8]    SRC1 (a6xx-base 1-src form, atomic SRC1 = value)
+#
+# a6xx atomic-disambiguation quirk (M3 finding): a6xx atomics
+# use bit52=1 for global (`atomic.g.*`) and bit53=0 for non-bindless. The
+# bindless variants (`atomic.b.*`) live at bits [52:53]=11 with a 6-bit
+# sub-OPC in [14:19]; we model the global / shared / SSBO families and
+# leave the bindless atomic-cmpxchg/bindless-uav-immediate paths to M4b.
+#
+# Address-space tagging: each constructor body issues an effect-only
+# `*[<space>]:4 SRC = ...` operation to thread the access through the
+# appropriate Ghidra space (`global`/`shared`/`private`/`constants`/`image`)
+# so downstream analysis can distinguish memory views.
 # ============================================================================
 
-:cat6_unk is cat=0b110
+# ----------------------------------------------------------------------------
+# Global loads/stores -- ldg/stg use OPC=00000/00011 in the a3xx-base tree.
+# Imm-offset form has bit22=0 (ldg) / [22:23]=10 (stg). The 8-bit UAV slot
+# at [41:48] carries the SSBO descriptor; we surface it via Cat6Uav.
+# ----------------------------------------------------------------------------
+
+# ldg (OPC=00000, [52:53]=00) -- load global, immediate-offset form.
+# ir3-cat6.xml#ldg
+:"ldg" Cat6Dst, Cat6Uav, Cat6Off
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6Uav & Cat6Off
+{
+    local ea:4 = Cat6Uav + Cat6Off;
+    local val:4 = *[global]:4 ea;
+    AdrenoLdg(val);
+}
+
+# ldg.k (OPC=00000, [52:53]=01) -- load global constant. The constant /
+# UBO variant of ldg shares OPC but flips bit52 (so c6_sel_lo=0b01 with
+# bit52=1, bit53=0 in SLEIGH low-bit-first ordering). ir3-cat6.xml#ldg.k
+:"ldg.k" Cat6Dst, Cat6Uav, Cat6Off
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b01
+       & Cat6Dst & Cat6Uav & Cat6Off
+{
+    local ea:4 = Cat6Uav + Cat6Off;
+    local val:4 = *[constants]:4 ea;
+    AdrenoLdgK(val);
+}
+
+# stg (OPC=00011, [52:53]=00) -- store global, immediate-offset form.
+# ir3-cat6.xml#stg
+:"stg" Cat6SrcA, Cat6Uav, Cat6Off
+    is cat=0b110 & c6_opc=0b00011 & c6_sel_lo=0b00
+       & Cat6SrcA & Cat6Uav & Cat6Off
+{
+    local ea:4 = Cat6Uav + Cat6Off;
+    *[global]:4 ea = Cat6SrcA;
+    AdrenoStg(Cat6SrcA);
+}
+
+# ----------------------------------------------------------------------------
+# Local / private / local-wave loads (a3xx-base load tree).
+# OPC: ldl=00001, ldp=00010, ldlw=01010. SRC at [14:21], offset at [1:13].
+# ----------------------------------------------------------------------------
+
+# ldl (OPC=00001) -- load shared (workgroup-local). ir3-cat6.xml#ldl
+:"ldl" Cat6Dst, Cat6Src, Cat6Off
+    is cat=0b110 & c6_opc=0b00001
+       & Cat6Dst & Cat6Src & Cat6Off
+{
+    local ea:4 = Cat6Src + Cat6Off;
+    local val:4 = *[shared]:4 ea;
+    AdrenoLdl(val);
+}
+
+# ldp (OPC=00010) -- load per-thread private. ir3-cat6.xml#ldp
+:"ldp" Cat6Dst, Cat6Src, Cat6Off
+    is cat=0b110 & c6_opc=0b00010
+       & Cat6Dst & Cat6Src & Cat6Off
+{
+    local ea:4 = Cat6Src + Cat6Off;
+    local val:4 = *[private]:4 ea;
+    AdrenoLdp(val);
+}
+
+# ldlw (OPC=01010) -- load local-wave (per-wave scratch).
+# ir3-cat6.xml#ldlw
+:"ldlw" Cat6Dst, Cat6Src, Cat6Off
+    is cat=0b110 & c6_opc=0b01010
+       & Cat6Dst & Cat6Src & Cat6Off
+{
+    local ea:4 = Cat6Src + Cat6Off;
+    local val:4 = *[shared]:4 ea;
+    AdrenoLdlw(val);
+}
+
+# ldlv (OPC=11111) -- load local varying (fragment-shader interpolant).
+# Reads from `shared` per Mesa's mapping of varyings to the LDS bank.
+# ir3-cat6.xml#ldlv
+:"ldlv" Cat6Dst, Cat6Off
+    is cat=0b110 & c6_opc=0b11111
+       & Cat6Dst & Cat6Off
+{
+    local ea:4 = Cat6Off;
+    local val:4 = *[shared]:4 ea;
+    AdrenoLdlv(val);
+}
+
+# ----------------------------------------------------------------------------
+# Local / private stores (a3xx-base store tree).
+# OPC: stl=00100, stp=00101, stlw=01011. SRC2 (value) at [24:31].
+# ----------------------------------------------------------------------------
+
+# stl (OPC=00100) -- store shared. ir3-cat6.xml#stl
+:"stl" Cat6Src, Cat6SrcB, Cat6Off
+    is cat=0b110 & c6_opc=0b00100
+       & Cat6Src & Cat6SrcB & Cat6Off
+{
+    local ea:4 = Cat6Src + Cat6Off;
+    *[shared]:4 ea = Cat6SrcB;
+    AdrenoStl(Cat6SrcB);
+}
+
+# stp (OPC=00101) -- store private. ir3-cat6.xml#stp
+:"stp" Cat6Src, Cat6SrcB, Cat6Off
+    is cat=0b110 & c6_opc=0b00101
+       & Cat6Src & Cat6SrcB & Cat6Off
+{
+    local ea:4 = Cat6Src + Cat6Off;
+    *[private]:4 ea = Cat6SrcB;
+    AdrenoStp(Cat6SrcB);
+}
+
+# stlw (OPC=01011) -- store local-wave. ir3-cat6.xml#stlw
+:"stlw" Cat6Src, Cat6SrcB, Cat6Off
+    is cat=0b110 & c6_opc=0b01011
+       & Cat6Src & Cat6SrcB & Cat6Off
+{
+    local ea:4 = Cat6Src + Cat6Off;
+    *[shared]:4 ea = Cat6SrcB;
+    AdrenoStlw(Cat6SrcB);
+}
+
+# stc (OPC=11100) -- store constant-file. Routes to `constants` space.
+# ir3-cat6.xml#stc
+:"stc" Cat6SrcB, Cat6Uav
+    is cat=0b110 & c6_opc=0b11100
+       & Cat6SrcB & Cat6Uav
+{
+    *[constants]:4 Cat6Uav = Cat6SrcB;
+    AdrenoStc(Cat6SrcB);
+}
+
+# stsc (OPC=11101) -- store shared-constant (a7xx). ir3-cat6.xml#stsc
+:"stsc" Cat6SrcB, Cat6Uav
+    is cat=0b110 & c6_opc=0b11101
+       & Cat6SrcB & Cat6Uav
+{
+    *[constants]:4 Cat6Uav = Cat6SrcB;
+    AdrenoStsc(Cat6SrcB);
+}
+
+# ----------------------------------------------------------------------------
+# resinfo (OPC=01111) -- query SSBO / image dimensions.
+# ir3-cat6.xml#resinfo
+# resinfo.b lives at [52:53]=10 with sub-OPC=001111 at [14:19]; treat
+# the a3xx form here, defer bindless detail to M4b.
+# ----------------------------------------------------------------------------
+:"resinfo" Cat6Dst, Cat6Uav
+    is cat=0b110 & c6_opc=0b01111
+       & Cat6Dst & Cat6Uav
+{
+    AdrenoResinfo(Cat6Uav);
+}
+
+# ----------------------------------------------------------------------------
+# ldgb / stgb -- global-buffer load/store (a4xx/a5xx-style IBO).
+# OPC: ldgb=11011, stgb is on the IBO store tree (encoding varies by gen).
+# ir3-cat6.xml#ldgb #stgb
+# ----------------------------------------------------------------------------
+:"ldgb" Cat6Dst, Cat6Uav, Cat6Src
+    is cat=0b110 & c6_opc=0b11011
+       & Cat6Dst & Cat6Uav & Cat6Src
+{
+    local ea:4 = Cat6Uav + Cat6Src;
+    local val:4 = *[image]:4 ea;
+    AdrenoLdgb(val);
+}
+
+# ldib (OPC=11011, [52:53]=00 with bit23=0 path) -- a5xx/a4xx image-buffer
+# load. Shares OPC with ldgb in the XML; treat both as image-space loads
+# until M4b separates by bit23. ir3-cat6.xml#ldib (a5xx tree)
+# TODO M4b: split ldib vs ldgb on bit23.
+
+# ----------------------------------------------------------------------------
+# Pre-a6xx SSBO atomics (atomic.s.*) and a6xx global-iova atomics
+# (atomic.g.*). Share OPC values 10000..11010 with the local atomic.* and
+# bindless atomic.b.* families; we disambiguate on the [52:53] selector:
+#   [52:53]=00  -> shared / local atomic.* (no UAV)
+#   [52:53]=10  -> pre-a6xx atomic.s.*    (UAV in [41:48], a global SSBO)
+#   [52:53]=11  -> a6xx bindless atomic.b.* (sub-OPC in [14:19]; M4b)
+# c6_g_flag (bit 52) ones-out the global path; for atomic.g.* on a6xx the
+# encoding also pins bit53=0 and bit0=1.
+# ----------------------------------------------------------------------------
+
+# atomic.add (OPC=10000, [52:53]=00) -- workgroup-shared atomic add.
+# ir3-cat6.xml#atomic.add
+:"atomic.add" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10000 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = old + Cat6SrcB;
+    AdrenoAtomicAdd(Cat6SrcA, Cat6SrcB);
+}
+
+# atomic.sub (OPC=10001, [52:53]=00). ir3-cat6.xml#atomic.sub
+:"atomic.sub" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10001 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = old - Cat6SrcB;
+    AdrenoAtomicSub(Cat6SrcA, Cat6SrcB);
+}
+
+# atomic.xchg (OPC=10010, [52:53]=00). ir3-cat6.xml#atomic.xchg
+:"atomic.xchg" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10010 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = Cat6SrcB;
+    AdrenoAtomicXchg(Cat6SrcA, Cat6SrcB);
+}
+
+# atomic.inc (OPC=10011, [52:53]=00). ir3-cat6.xml#atomic.inc
+:"atomic.inc" Cat6Dst, Cat6SrcA
+    is cat=0b110 & c6_opc=0b10011 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = old + 1;
+    AdrenoAtomicInc(Cat6SrcA);
+}
+
+# atomic.dec (OPC=10100, [52:53]=00). ir3-cat6.xml#atomic.dec
+:"atomic.dec" Cat6Dst, Cat6SrcA
+    is cat=0b110 & c6_opc=0b10100 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = old - 1;
+    AdrenoAtomicDec(Cat6SrcA);
+}
+
+# atomic.cmpxchg (OPC=10101, [52:53]=00). ir3-cat6.xml#atomic.cmpxchg
+:"atomic.cmpxchg" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10101 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicCmpxchg(Cat6SrcA, Cat6SrcB);
+}
+
+# atomic.min/max/and/or/xor (OPC=10110..11010, [52:53]=00). ir3-cat6.xml
+:"atomic.min" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10110 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicMin(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.max" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10111 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicMax(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.and" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11000 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = old & Cat6SrcB;
+    AdrenoAtomicAnd(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.or" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11001 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = old | Cat6SrcB;
+    AdrenoAtomicOr(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.xor" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11010 & c6_sel_lo=0b00
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[shared]:4 Cat6SrcA;
+    *[shared]:4 Cat6SrcA = old ^ Cat6SrcB;
+    AdrenoAtomicXor(Cat6SrcA, Cat6SrcB);
+}
+
+# ----------------------------------------------------------------------------
+# a6xx global-iova atomics (atomic.g.*) -- bit52=1, bit53=0, bit0=1.
+# OPC range 10000..11010 mirrors the local atomic.* set. SRC1 carries the
+# 64-bit iova; we model the access as a 4-byte global RMW per Mesa.
+# ir3-cat6.xml#atomic.g.*
+# ----------------------------------------------------------------------------
+:"atomic.g.add" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10000 & c6_sel_lo=0b01
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[global]:4 Cat6SrcA;
+    *[global]:4 Cat6SrcA = old + Cat6SrcB;
+    AdrenoAtomicGAdd(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.g.sub" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10001 & c6_sel_lo=0b01
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[global]:4 Cat6SrcA;
+    *[global]:4 Cat6SrcA = old - Cat6SrcB;
+    AdrenoAtomicGSub(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.g.xchg" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10010 & c6_sel_lo=0b01
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    *[global]:4 Cat6SrcA = Cat6SrcB;
+    AdrenoAtomicGXchg(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.g.cmpxchg" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10101 & c6_sel_lo=0b01
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicGCmpxchg(Cat6SrcA, Cat6SrcB);
+}
+
+# TODO M4b: atomic.s.* (pre-a6xx SSBO atomics) discriminate on [52:53]=10
+# with a UAV in [41:48]; atomic.b.* (a6xx bindless) live at [52:53]=11 and
+# require decoding the 6-bit sub-OPC at [14:19]. The most common a6xx flow
+# uses atomic.g.* above. Bindless atomic.b.add/sub/xchg/cmpxchg are the
+# next-priority items.
+
+# ----------------------------------------------------------------------------
+# a6xx-base sub-OPC ops at [52:53]=10, with a 6-bit sub-OPC at [14:19]:
+#   ldc                 sub=000000 / 000001 (D=0 / D=1 variants), [52:53]=10
+#   resbase             sub=001100
+#   resinfo.b           sub=001111
+#   ldib.b              sub=000110
+#   stib.b              sub=011101
+#   getspid             sub=100100
+#   getwid              sub=100101
+#   getfiberid          sub=100110
+# We surface the most common ones (ldc, getfiberid, getspid, getwid) and
+# defer the bindless image-buffer load/store + descriptor queries to M4b.
+# ----------------------------------------------------------------------------
+
+# ldc (sub-OPC=011110 at [14:19], [52:53]=10) -- UBO load. The shared
+# parent #cat6-ldc-common pins sub-OPC=011110 and c6_opc=00000.
+# ir3-cat6.xml#ldc
+:"ldc" Cat6Dst, Cat6Uav
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b10
+       & c6_sub_opc=0b011110
+       & Cat6Dst & Cat6Uav
+{
+    local val:4 = *[constants]:4 Cat6Uav;
+    AdrenoLdc(val);
+}
+
+# ldc.k (sub-OPC=011110, [52:53]=11) -- ldc-then-store-const. Modelled as
+# a constant-space mirror with no destination GPR. ir3-cat6.xml#ldc.k
+:"ldc.k" Cat6Uav
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11
+       & c6_sub_opc=0b011110
+       & Cat6Uav
+{
+    AdrenoLdcK(Cat6Uav);
+}
+
+# getspid (sub-OPC=100100, [52:53]=10) -- get shader-processor id. The
+# XML pins [52:53]=1x (bit53=1, bit52=don't-care); we bind on the
+# dominant [52:53]=10 path. Bit52=1 variant falls to the cat6 fallback.
+# ir3-cat6.xml#getspid
+:"getspid" Cat6Dst
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b10 & c6_sub_opc=0b100100
+       & Cat6Dst
+{
+    AdrenoGetSpid();
+}
+
+# getwid (sub-OPC=100101, [52:53]=10) -- get wavefront id. ir3-cat6.xml#getwid
+:"getwid" Cat6Dst
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b10 & c6_sub_opc=0b100101
+       & Cat6Dst
+{
+    AdrenoGetWid();
+}
+
+# getfiberid (sub-OPC=100110, [52:53]=10) -- get fiber id (subgroup index).
+# ir3-cat6.xml#getfiberid
+:"getfiberid" Cat6Dst
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b10 & c6_sub_opc=0b100110
+       & Cat6Dst
+{
+    AdrenoGetFiberId();
+}
+
+# TODO M4b: ldib.b (sub=000110), stib.b (sub=011101), resinfo.b (sub=001111),
+# resbase (sub=001100), shfl (a6xx variant), prefetch hints.
+
+# ----------------------------------------------------------------------------
+# Fallback for cat6 OPC values not individually decoded (bindless image
+# load/store, prefetch, ray_intersection, alias, etc.).
+# ----------------------------------------------------------------------------
+:cat6 is cat=0b110
 {
     AdrenoCat6();
 }
