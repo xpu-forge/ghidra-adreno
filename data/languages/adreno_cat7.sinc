@@ -1,12 +1,129 @@
 # ============================================================================
-# Adreno cat7 -- barriers / cache flush / fence (A6xx and later).
+# Adreno cat7 -- barriers / cache flush / fence / sleep / lock.
 #
-# Status: PLACEHOLDER. cat7 was introduced on newer parts to make the
-# barrier / fence vocabulary explicit (previously folded into cat0 sync
-# flags). Encoding to be transcribed from src/freedreno/isa/ir3-cat7.xml.
+# Status: M4 implementation. Encoding transcribed from
+# src/freedreno/isa/ir3-cat7.xml in Mesa main.
+#
+# Cat7 instruction word layout (bits relative to the 64-bit ir3 instr):
+#   [63:61]  = 111                      cat selector
+#   [60]     SY                          sync wait flag
+#   [59]     JP                          jump-point flag
+#   [55:58]  OPC                         4-bit primary opcode
+#       0000 bar     (workgroup barrier)
+#       0001 fence   (memory fence)
+#       0010 sleep   (.s short / .l long)
+#       0011 icinv   (icache invalidate)
+#       0100 dccln   (data cache clean)
+#       0101 dcinv   (data cache invalidate; also ccinv at [51:54]=1010)
+#       0110 dcflu   (data cache flush)
+#       0111 lock/unlock (a7xx)
+#   [51:54]                              barrier/data sub-flags
+#       bar/fence: bit51 W (.w), bit52 R (.r), bit53 L (.l), bit54 G (.g)
+#       dccln/dcinv/dcflu: bit51 TYPE  (0=.shr 1=.all)
+#       sleep:    bit51 DURATION (0=.s 1=.l)
+#   [44]     SS                          scalar-sync flag (cat7 sets it on bar)
+#
+# All cat7 ops are operand-free in their disassembly (the only "operand"
+# is the bit-flag combination), so each constructor is a pure side-effect
+# pcodeop call. The (sy)/(jp)/(ss) flags are encoding-level prefixes
+# that we surface via the shared cat0 flag machinery in adreno_base.sinc.
 # ============================================================================
 
-:cat7_unk is cat=0b111
+# ----------------------------------------------------------------------------
+# bar (OPC=0000) -- workgroup barrier. The .g/.l/.r/.w flags select the
+# scope (global/local memory + read/write). ir3-cat7.xml#bar
+# ----------------------------------------------------------------------------
+:"bar" is cat=0b111 & c7_opc=0b0000
+{
+    AdrenoBar();
+}
+
+# ----------------------------------------------------------------------------
+# fence (OPC=0001) -- memory fence. Like bar, uses .g/.l/.r/.w to describe
+# scope. ir3-cat7.xml#fence
+# ----------------------------------------------------------------------------
+:"fence" is cat=0b111 & c7_opc=0b0001
+{
+    AdrenoFence();
+}
+
+# ----------------------------------------------------------------------------
+# sleep (OPC=0010) -- short/long sleep. DURATION at bit 51 (.s=0, .l=1).
+# Modeled as an opaque side-effect so downstream analysis sees the stall.
+# ir3-cat7.xml#sleep
+# ----------------------------------------------------------------------------
+:"sleep.s" is cat=0b111 & c7_opc=0b0010 & c7_sleep_dur=0
+{
+    AdrenoSleep();
+}
+:"sleep.l" is cat=0b111 & c7_opc=0b0010 & c7_sleep_dur=1
+{
+    AdrenoSleep();
+}
+
+# ----------------------------------------------------------------------------
+# icinv (OPC=0011) -- instruction cache invalidate. ir3-cat7.xml#icinv
+# ----------------------------------------------------------------------------
+:"icinv" is cat=0b111 & c7_opc=0b0011
+{
+    AdrenoIcinv();
+}
+
+# ----------------------------------------------------------------------------
+# Data-cache family. dccln/dcinv/dcflu take a TYPE flag at bit 51:
+#   0 -> .shr (shared portion)
+#   1 -> .all (full data cache)
+# ir3-cat7.xml#dccln #dcinv #dcflu
+# ----------------------------------------------------------------------------
+:"dccln.shr" is cat=0b111 & c7_opc=0b0100 & c7_dctype=0
+{
+    AdrenoDccln();
+}
+:"dccln.all" is cat=0b111 & c7_opc=0b0100 & c7_dctype=1
+{
+    AdrenoDccln();
+}
+
+:"dcinv.shr" is cat=0b111 & c7_opc=0b0101 & c7_dctype=0
+{
+    AdrenoDcinv();
+}
+:"dcinv.all" is cat=0b111 & c7_opc=0b0101 & c7_dctype=1
+{
+    AdrenoDcinv();
+}
+
+:"dcflu.shr" is cat=0b111 & c7_opc=0b0110 & c7_dctype=0
+{
+    AdrenoDcflu();
+}
+:"dcflu.all" is cat=0b111 & c7_opc=0b0110 & c7_dctype=1
+{
+    AdrenoDcflu();
+}
+
+# ----------------------------------------------------------------------------
+# lock / unlock (OPC=0111, a7xx+). These are observed at end-of-shader on
+# compute pipelines. Distinguished by bits [45:54] in the XML; both share
+# OPC=0111 and we surface them with separate pcodeops.
+# ir3-cat7.xml#lock #unlock
+# ----------------------------------------------------------------------------
+# NOTE M4b: lock/unlock share c7_opc=0111 and only differ in the
+# [45:54] pattern (lock=1000010000, unlock=1001010000). With the current
+# token field set the two would collide; we emit a single `lock` form
+# here as the dominant disassembly and leave the unlock split for M4b
+# once a c7_lock_bit field is added to adreno_base.sinc.
+:"lock" is cat=0b111 & c7_opc=0b0111
+{
+    AdrenoLock();
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat7 OPC values not individually decoded (ccinv at
+# [51:54]=1010 + OPC=0101 falls into dcinv above today; M4b should split
+# it on the [51:54] qualifier).
+# ----------------------------------------------------------------------------
+:cat7 is cat=0b111
 {
     AdrenoCat7();
 }
