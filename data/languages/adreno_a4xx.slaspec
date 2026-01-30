@@ -1,10 +1,15 @@
 # ============================================================================
 # Qualcomm Adreno A4xx -- SLEIGH specification
 #
-# Status: cat0 inherits from the shared topic file; other categories remain
-# placeholder. A4xx is a refinement of the A3xx shader core; in Freedreno's
-# ir3 most cat-N opcodes carry over with small per-gen tweaks. Branch
-# immediates on A4xx are 20-bit; the shared cat0 table uses a 32-bit field.
+# Status: cat0..cat7 all inherit from the shared topic files. A4xx is a
+# refinement of the A3xx shader core; in Freedreno's ir3 most cat-N
+# opcodes carry over with small per-gen tweaks. Branch immediates on
+# A4xx are 20-bit; the shared cat0 table uses a 32-bit field.
+#
+# TODO M5: cat6 a4xx atomic.s.* (pre-a6xx SSBO atomics with bit0=0 per
+# `#instruction-cat6-a3xx-atomic-global-a4xx`); cat6 a4xx stib/stgb
+# (variant with [22:23]=00 instead of a5xx's 11). Until the per-gen
+# delta file is populated, A4xx inherits the A6xx baseline.
 # ============================================================================
 
 @include "adreno_base.sinc"

@@ -1,11 +1,17 @@
 # ============================================================================
 # Qualcomm Adreno A3xx -- SLEIGH specification
 #
-# Status: cat0 inherits from the shared topic file; other categories remain
-# placeholder. A3xx is the earliest generation supported by Freedreno's ir3
-# path; many cat-N sub-opcodes that exist on later generations are absent
-# here. Branch immediates on A3xx are only 16-bit -- the shared cat0 table
-# uses a 32-bit field; the high bits are zero on A3xx encodings.
+# Status: cat0..cat7 all inherit from the shared topic files. A3xx is the
+# earliest generation supported by Freedreno's ir3 path; many cat-N sub-
+# opcodes that exist on later generations are absent here. Branch
+# immediates on A3xx are only 16-bit -- the shared cat0 table uses a 32-
+# bit field; the high bits are zero on A3xx encodings.
+#
+# TODO M5: cat5 a3xx-only encodings (sam variants pre-S2EN), cat6 a3xx
+# ldib/stib (without bindless), cat7 simplified barrier set (no .l/.r/.w
+# scope flags on A3xx). Until a per-gen delta file is populated, the
+# A3xx variant inherits the A6xx baseline and may mis-decode the
+# diverging encodings.
 # ============================================================================
 
 @include "adreno_base.sinc"

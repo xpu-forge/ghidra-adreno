@@ -1,10 +1,14 @@
 # ============================================================================
 # Qualcomm Adreno A8xx -- SLEIGH specification
 #
-# Status: cat0 inherits from the shared topic file; other categories remain
-# placeholder. A8xx is the newest generation; Freedreno coverage is the
-# most incomplete here. Encoding details are largely TBD and should be
-# filled in as the ir3 XML and disassembler gain A8xx support.
+# Status: cat0..cat7 all inherit from the shared topic files. A8xx is
+# the newest generation; Freedreno coverage is the most incomplete here.
+# Encoding details are largely TBD and should be filled in as the ir3
+# XML and disassembler gain A8xx support.
+#
+# TODO M5: cat6 a8xx encodings are largely undocumented in Mesa;
+# A8xx inherits the A6xx baseline until upstream lands the
+# ldc-SP-bit / wave-sync semantics that are A8xx-specific.
 # ============================================================================
 
 @include "adreno_base.sinc"

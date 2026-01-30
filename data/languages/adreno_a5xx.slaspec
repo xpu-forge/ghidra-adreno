@@ -1,9 +1,14 @@
 # ============================================================================
 # Qualcomm Adreno A5xx -- SLEIGH specification
 #
-# Status: cat0 inherits from the shared topic file; other categories remain
-# placeholder. A5xx broadens the cat5 (texture) and cat6 (memory) opcode
-# space relative to A4xx; see Freedreno's ir3 XML for diffs.
+# Status: cat0..cat7 all inherit from the shared topic files. A5xx
+# broadens the cat5 (texture) and cat6 (memory) opcode space relative to
+# A4xx; see Freedreno's ir3 XML for diffs.
+#
+# TODO M5: cat6 a5xx ldib/stib (with bit23=1, [22:23]=11 form), cat6
+# a5xx atomic.s.* (`#instruction-cat6-a3xx-atomic-global-a5xx`,
+# bit0=1). Until the per-gen delta file is populated, A5xx inherits
+# the A6xx baseline.
 # ============================================================================
 
 @include "adreno_base.sinc"

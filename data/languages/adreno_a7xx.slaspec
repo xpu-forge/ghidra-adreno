@@ -1,10 +1,14 @@
 # ============================================================================
 # Qualcomm Adreno A7xx -- SLEIGH specification
 #
-# Status: cat0 inherits from the shared topic file; other categories remain
-# placeholder. A7xx (Snapdragon 8 Gen 3+) introduces new cat6 / cat7
-# encodings versus A6xx; Freedreno's ir3 has growing but still-evolving
-# coverage of the deltas. Cross-check src/freedreno/isa/ before adding more.
+# Status: cat0..cat7 all inherit from the shared topic files. A7xx
+# (Snapdragon 8 Gen 3+) introduces new cat6 / cat7 encodings versus A6xx;
+# Freedreno's ir3 has growing but still-evolving coverage of the deltas.
+# Cross-check src/freedreno/isa/ before adding more.
+#
+# TODO M5: cat6 a7xx ray_intersection (OPC=01110, gen min=700); cat6
+# stsc (already in the shared cat6 file); cat7 ccinv (OPC=0101 with
+# [51:54]=1010), lock/unlock (OPC=0111, gen min=700) split.
 # ============================================================================
 
 @include "adreno_base.sinc"
