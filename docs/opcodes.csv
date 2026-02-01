@@ -138,3 +138,81 @@ opcode_hex,decimal,mnemonic,category,opc_hi_bit51,opc_lo,brtype,operands,descrip
 0x0A,10,hlog2,cat4,,0b001010,,"Rd,Rs",Half-precision log2,Mesa src/freedreno/isa/ir3-cat4.xml#hlog2
 0x0B,11,hexp2,cat4,,0b001011,,"Rd,Rs",Half-precision exp2,Mesa src/freedreno/isa/ir3-cat4.xml#hexp2
 ,,cat4,cat4,,,,,Fallback: any cat4 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat4.xml
+0x00,0,isam,cat5,,0b00000,,"Rd,s#,t#,Rs1",Integer 1D sample,Mesa src/freedreno/isa/ir3-cat5.xml#isam
+0x01,1,isaml,cat5,,0b00001,,"Rd,s#,t#,Rs1",Integer sample with LOD,Mesa src/freedreno/isa/ir3-cat5.xml#isaml
+0x02,2,isamm,cat5,,0b00010,,"Rd,s#,t#,Rs1",Integer multi-sample,Mesa src/freedreno/isa/ir3-cat5.xml#isamm
+0x03,3,sam,cat5,,0b00011,,"Rd,s#,t#,Rs1",Sampler-bound sample,Mesa src/freedreno/isa/ir3-cat5.xml#sam
+0x04,4,samb,cat5,,0b00100,,"Rd,s#,t#,Rs1,Rs2",Sample with bias,Mesa src/freedreno/isa/ir3-cat5.xml#samb
+0x05,5,saml,cat5,,0b00101,,"Rd,s#,t#,Rs1,Rs2",Sample with LOD,Mesa src/freedreno/isa/ir3-cat5.xml#saml
+0x06,6,samgq,cat5,,0b00110,,"Rd,s#,t#,Rs1",Gather-quad sample,Mesa src/freedreno/isa/ir3-cat5.xml#samgq
+0x07,7,getlod,cat5,,0b00111,,"Rd,s#,t#,Rs1",LOD query,Mesa src/freedreno/isa/ir3-cat5.xml#getlod
+0x08,8,conv,cat5,,0b01000,,"Rd,s#,t#,Rs1",Texture data conversion,Mesa src/freedreno/isa/ir3-cat5.xml#conv
+0x09,9,convm,cat5,,0b01001,,"Rd,s#,t#,Rs1",Texture multi-data conversion,Mesa src/freedreno/isa/ir3-cat5.xml#convm
+0x0A,10,getsize,cat5,,0b01010,,"Rd,s#,t#",Texture size query,Mesa src/freedreno/isa/ir3-cat5.xml#getsize
+0x0B,11,getbuf,cat5,,0b01011,,"Rd,s#,t#",Texture buffer query,Mesa src/freedreno/isa/ir3-cat5.xml#getbuf
+0x0C,12,getpos,cat5,,0b01100,,"Rd,s#,t#",Texture position query,Mesa src/freedreno/isa/ir3-cat5.xml#getpos
+0x0D,13,getinfo,cat5,,0b01101,,"Rd,s#,t#",Texture info query,Mesa src/freedreno/isa/ir3-cat5.xml#getinfo
+0x0E,14,dsx,cat5,,0b01110,,"Rd,Rs1",Partial derivative in X,Mesa src/freedreno/isa/ir3-cat5.xml#dsx
+0x0F,15,dsy,cat5,,0b01111,,"Rd,Rs1",Partial derivative in Y,Mesa src/freedreno/isa/ir3-cat5.xml#dsy
+0x10,16,gather4r,cat5,,0b10000,,"Rd,s#,t#,Rs1",Gather4 red channel,Mesa src/freedreno/isa/ir3-cat5.xml#gather4r
+0x11,17,gather4g,cat5,,0b10001,,"Rd,s#,t#,Rs1",Gather4 green channel,Mesa src/freedreno/isa/ir3-cat5.xml#gather4g
+0x12,18,gather4b,cat5,,0b10010,,"Rd,s#,t#,Rs1",Gather4 blue channel,Mesa src/freedreno/isa/ir3-cat5.xml#gather4b
+0x13,19,gather4a,cat5,,0b10011,,"Rd,s#,t#,Rs1",Gather4 alpha channel,Mesa src/freedreno/isa/ir3-cat5.xml#gather4a
+0x14,20,samgp0,cat5,,0b10100,,"Rd,s#,t#,Rs1",Gradient-parameter sample variant 0,Mesa src/freedreno/isa/ir3-cat5.xml#samgp0
+0x15,21,samgp1,cat5,,0b10101,,"Rd,s#,t#,Rs1",Gradient-parameter sample variant 1,Mesa src/freedreno/isa/ir3-cat5.xml#samgp1
+0x16,22,samgp2,cat5,,0b10110,,"Rd,s#,t#,Rs1",Gradient-parameter sample variant 2,Mesa src/freedreno/isa/ir3-cat5.xml#samgp2
+0x17,23,samgp3,cat5,,0b10111,,"Rd,s#,t#,Rs1",Gradient-parameter sample variant 3,Mesa src/freedreno/isa/ir3-cat5.xml#samgp3
+0x18,24,dsxpp.1,cat5,,0b11000,,"Rd,Rs1",Pair-derivative X,Mesa src/freedreno/isa/ir3-cat5.xml#dsxpp.1
+0x19,25,dsypp.1,cat5,,0b11001,,"Rd,Rs1",Pair-derivative Y,Mesa src/freedreno/isa/ir3-cat5.xml#dsypp.1
+0x1A,26,rgetpos,cat5,,0b11010,,"Rd,Rs1",Ray-position query,Mesa src/freedreno/isa/ir3-cat5.xml#rgetpos
+0x1B,27,rgetinfo,cat5,,0b11011,,"Rd,Rs1",Ray-info query,Mesa src/freedreno/isa/ir3-cat5.xml#rgetinfo
+0x1C,28,tcinv,cat5,,0b11100,,,Texture-cache invalidate,Mesa src/freedreno/isa/ir3-cat5.xml#tcinv
+,,cat5,cat5,,,,,Fallback: any cat5 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat5.xml
+0x00,0,ldg,cat6,,0b00000,,"Rd,u#,#off","Load global, immediate-offset form (sel_lo=00)",Mesa src/freedreno/isa/ir3-cat6.xml#ldg
+0x00,0,ldg.k,cat6,,0b00000,,"Rd,u#,#off","Load global constant (sel_lo=01)",Mesa src/freedreno/isa/ir3-cat6.xml#ldg.k
+0x01,1,ldl,cat6,,0b00001,,"Rd,Rs,#off",Load shared/local memory,Mesa src/freedreno/isa/ir3-cat6.xml#ldl
+0x02,2,ldp,cat6,,0b00010,,"Rd,Rs,#off",Load per-thread private memory,Mesa src/freedreno/isa/ir3-cat6.xml#ldp
+0x03,3,stg,cat6,,0b00011,,"Rs,u#,#off",Store global,Mesa src/freedreno/isa/ir3-cat6.xml#stg
+0x04,4,stl,cat6,,0b00100,,"Rs,Rs2,#off",Store shared/local memory,Mesa src/freedreno/isa/ir3-cat6.xml#stl
+0x05,5,stp,cat6,,0b00101,,"Rs,Rs2,#off",Store per-thread private memory,Mesa src/freedreno/isa/ir3-cat6.xml#stp
+0x0A,10,ldlw,cat6,,0b01010,,"Rd,Rs,#off",Load local-wave (per-wave scratch),Mesa src/freedreno/isa/ir3-cat6.xml#ldlw
+0x0B,11,stlw,cat6,,0b01011,,"Rs,Rs2,#off",Store local-wave,Mesa src/freedreno/isa/ir3-cat6.xml#stlw
+0x0F,15,resinfo,cat6,,0b01111,,"Rd,u#",Image/SSBO dimension query,Mesa src/freedreno/isa/ir3-cat6.xml#resinfo
+0x10,16,atomic.add,cat6,,0b10000,,"Rd,Rs1,Rs2",Shared atomic add (sel_lo=00),Mesa src/freedreno/isa/ir3-cat6.xml#atomic.add
+0x11,17,atomic.sub,cat6,,0b10001,,"Rd,Rs1,Rs2",Shared atomic sub,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.sub
+0x12,18,atomic.xchg,cat6,,0b10010,,"Rd,Rs1,Rs2",Shared atomic exchange,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.xchg
+0x13,19,atomic.inc,cat6,,0b10011,,"Rd,Rs1",Shared atomic increment,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.inc
+0x14,20,atomic.dec,cat6,,0b10100,,"Rd,Rs1",Shared atomic decrement,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.dec
+0x15,21,atomic.cmpxchg,cat6,,0b10101,,"Rd,Rs1,Rs2",Shared atomic compare-and-exchange,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.cmpxchg
+0x16,22,atomic.min,cat6,,0b10110,,"Rd,Rs1,Rs2",Shared atomic min,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.min
+0x17,23,atomic.max,cat6,,0b10111,,"Rd,Rs1,Rs2",Shared atomic max,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.max
+0x18,24,atomic.and,cat6,,0b11000,,"Rd,Rs1,Rs2",Shared atomic AND,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.and
+0x19,25,atomic.or,cat6,,0b11001,,"Rd,Rs1,Rs2",Shared atomic OR,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.or
+0x1A,26,atomic.xor,cat6,,0b11010,,"Rd,Rs1,Rs2",Shared atomic XOR,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.xor
+0x10,16,atomic.g.add,cat6,,0b10000,,"Rd,Rs1,Rs2","Global-iova atomic add (sel_lo=01, bit52=1)",Mesa src/freedreno/isa/ir3-cat6.xml#atomic.g.add
+0x11,17,atomic.g.sub,cat6,,0b10001,,"Rd,Rs1,Rs2",Global-iova atomic sub,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.g.sub
+0x12,18,atomic.g.xchg,cat6,,0b10010,,"Rd,Rs1,Rs2",Global-iova atomic exchange,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.g.xchg
+0x15,21,atomic.g.cmpxchg,cat6,,0b10101,,"Rd,Rs1,Rs2",Global-iova atomic compare-and-exchange,Mesa src/freedreno/isa/ir3-cat6.xml#atomic.g.cmpxchg
+0x1B,27,ldgb,cat6,,0b11011,,"Rd,u#,Rs","Image-buffer load (a4xx/a5xx)",Mesa src/freedreno/isa/ir3-cat6.xml#ldgb
+0x1C,28,stc,cat6,,0b11100,,"Rs,u#",Store constant-file,Mesa src/freedreno/isa/ir3-cat6.xml#stc
+0x1D,29,stsc,cat6,,0b11101,,"Rs,u#",Store shared-constant (a7xx),Mesa src/freedreno/isa/ir3-cat6.xml#stsc
+0x1F,31,ldlv,cat6,,0b11111,,"Rd,#off",Load local varying (fragment interpolant),Mesa src/freedreno/isa/ir3-cat6.xml#ldlv
+0x00,0,ldc,cat6,,0b00000,,"Rd,u#","UBO load (sub=011110, sel_lo=10)",Mesa src/freedreno/isa/ir3-cat6.xml#ldc
+0x00,0,ldc.k,cat6,,0b00000,,"u#","UBO load-then-store-const (sub=011110, sel_lo=11)",Mesa src/freedreno/isa/ir3-cat6.xml#ldc.k
+0x00,0,getspid,cat6,,0b00000,,Rd,"Get shader-processor id (sub=100100)",Mesa src/freedreno/isa/ir3-cat6.xml#getspid
+0x00,0,getwid,cat6,,0b00000,,Rd,"Get wavefront id (sub=100101)",Mesa src/freedreno/isa/ir3-cat6.xml#getwid
+0x00,0,getfiberid,cat6,,0b00000,,Rd,"Get fiber id / subgroup invocation (sub=100110)",Mesa src/freedreno/isa/ir3-cat6.xml#getfiberid
+,,cat6,cat6,,,,,Fallback: any cat6 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat6.xml
+0x00,0,bar,cat7,,0b0000,,,Workgroup barrier with .g/.l/.r/.w scope flags,Mesa src/freedreno/isa/ir3-cat7.xml#bar
+0x01,1,fence,cat7,,0b0001,,,Memory fence with .g/.l/.r/.w scope flags,Mesa src/freedreno/isa/ir3-cat7.xml#fence
+0x02,2,sleep.s,cat7,,0b0010,,,Short sleep (DURATION=0 at bit 51),Mesa src/freedreno/isa/ir3-cat7.xml#sleep
+0x02,2,sleep.l,cat7,,0b0010,,,Long sleep (DURATION=1 at bit 51),Mesa src/freedreno/isa/ir3-cat7.xml#sleep
+0x03,3,icinv,cat7,,0b0011,,,Instruction cache invalidate,Mesa src/freedreno/isa/ir3-cat7.xml#icinv
+0x04,4,dccln.shr,cat7,,0b0100,,,Data cache clean (.shr TYPE=0),Mesa src/freedreno/isa/ir3-cat7.xml#dccln
+0x04,4,dccln.all,cat7,,0b0100,,,Data cache clean (.all TYPE=1),Mesa src/freedreno/isa/ir3-cat7.xml#dccln
+0x05,5,dcinv.shr,cat7,,0b0101,,,Data cache invalidate (.shr),Mesa src/freedreno/isa/ir3-cat7.xml#dcinv
+0x05,5,dcinv.all,cat7,,0b0101,,,Data cache invalidate (.all),Mesa src/freedreno/isa/ir3-cat7.xml#dcinv
+0x06,6,dcflu.shr,cat7,,0b0110,,,Data cache flush (.shr),Mesa src/freedreno/isa/ir3-cat7.xml#dcflu
+0x06,6,dcflu.all,cat7,,0b0110,,,Data cache flush (.all),Mesa src/freedreno/isa/ir3-cat7.xml#dcflu
+0x07,7,lock,cat7,,0b0111,,,Compute-shader lock (a7xx+),Mesa src/freedreno/isa/ir3-cat7.xml#lock
+,,cat7,cat7,,,,,Fallback: any cat7 word not matched by an explicit sub-opcode,Mesa src/freedreno/isa/ir3-cat7.xml
