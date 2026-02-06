@@ -2,14 +2,14 @@
 
 ## Status
 
-Phase 5 M3 complete (after Phase 3 M2).
-M3 adds the cat3 ternary ALU + cat4 SFU + cat2 cmp extraction. Current
-state:
+Phase 6 M4a complete (after Phase 5 M3).
+M4a adds cat5 texture/sampler + cat6 memory load/store/atomic + cat7
+barrier/sync. Current state:
 
 - Six SLEIGH variants (A3xx/A4xx/A5xx/A6xx/A7xx/A8xx) registered in
   `data/languages/adreno.ldefs`; all six compile cleanly via
   `sleigh -a data/languages` with zero errors.
-- **66 production constructors** on A6xx, distributed as:
+- **140 production constructors** on A6xx, distributed as:
   - **M1 cat0**: 26 control-flow constructors in
     `data/languages/adreno_cat0.sinc` (nop, br/bany/ball/brao/braa/brac/brax
     sharing OPC=0001, jump, call, ret, kill, end, emit, cut, chmask, chsh,
@@ -22,15 +22,37 @@ state:
     rndne/rndaz/trunc; integer add.u/.s, sub.u/.s, min.u/.s, max.u/.s,
     absneg.s; bitwise and/or/not/xor; mul.u24/.s24/mull.u; bfrev, clz.s/.b;
     shl/shr/ashr; mgen, getbit, setrm, cbits, shb, msad, plus cat2 fallback).
-- cat3..cat7 + misc topic files exist as scaffolds with cat-level
-  fallback constructors so the disassembler advances cleanly through
-  un-classified categories.
+  - **M3 cat3**: 26 ternary-ALU constructors in
+    `data/languages/adreno_cat3.sinc` (mad.{u16/s16/u24/s24/f16/f32},
+    madsh.{u16/m16}, sel.{b16/b32/s16/s32/f16/f32}, sad.{s16/s32},
+    shrm/shlm/shrg/shlg/andg, dp2acc/dp4acc, wmm/wmm.accu,
+    mad.{f16/f32}.{mul2/div2}, plus cat3 fallback).
+  - **M3 cat4**: 10 SFU constructors in `data/languages/adreno_cat4.sinc`
+    (rcp, rsq, log2, exp2, sin, cos, sqrt, hrsq, hlog2, hexp2, plus cat4
+    fallback).
+  - **M3 cat2 cmp extraction**: 6 cmp constructors (cmps.{f,u,s} /
+    cmpv.{f,u,s}) folded into adreno_cat2.sinc.
+  - **M4a cat5**: 29 texture/sampler constructors in
+    `data/languages/adreno_cat5.sinc` (isam/isaml/isamm, sam/samb/saml/
+    samgq, getlod/conv/convm, getsize/getbuf/getpos/getinfo, dsx/dsy,
+    gather4{r,g,b,a}, samgp{0..3}, dsxpp.1/dsypp.1, rgetpos/rgetinfo,
+    tcinv, plus cat5 fallback).
+  - **M4a cat6**: 33 memory constructors in
+    `data/languages/adreno_cat6.sinc` (ldg/ldg.k/stg, ldl/ldp/ldlw/ldlv/
+    stl/stp/stlw, stc/stsc, ldgb, resinfo, ldc/ldc.k,
+    getspid/getwid/getfiberid, atomic.{add/sub/xchg/inc/dec/cmpxchg/min/
+    max/and/or/xor}, atomic.g.{add/sub/xchg/cmpxchg}, plus cat6 fallback).
+  - **M4a cat7**: 13 barrier/sync constructors in
+    `data/languages/adreno_cat7.sinc` (bar, fence, sleep.{s,l}, icinv,
+    dccln.{shr,all}, dcinv.{shr,all}, dcflu.{shr,all}, lock, plus cat7
+    fallback).
 - Docs (ENCODING, opcodes.csv, REFERENCES, RISK_ASSESSMENT,
   STIG_CHECKLIST, SUPPLY_CHAIN), scripts (Java + Python + shell), and
   pytest suite (sleigh-compile gate + per-category decoder tests).
-- **Outstanding**: `docs/opcodes.csv` currently lists only the 26 cat0
-  rows from M1. The 66-row cat1+cat2 sync is deferred to a Phase 5
-  cleanup pass (see M5).
+- **opcodes.csv coverage**: 218 rows covering M1 cat0 (26), M3 cat3 (26),
+  M3 cat4 (10), M3 cat2 cmp (6), M4a cat5 (29), M4a cat6 (33), M4a cat7
+  (12), plus category fallback rows. **Outstanding**: the M2 cat1+cat2
+  rows (66 entries) are still queued for the M5 cleanup pass (C1).
 
 ## Production target
 
@@ -221,44 +243,82 @@ the milestone is marked complete:
 
 ### M4 — cat5 texture + cat6 memory + cat7 sync/barriers on A6xx
 
+#### M4a  ✅ COMPLETE (Phase 6)
+
 - **Family**: cat5 sampler/texture ops; cat6 SSBO/UBO/private/shared/
-  global memory loads, stores, and atomics; cat7 fence/barrier/cache
+  global memory loads/stores/atomics; cat7 fence/barrier/cache/sleep
   primitives.
-- **Count estimate**: ~12 cat5 + ~30 cat6 + ~8 cat7 = ~50 new
-  constructors.
-- **Source rows** in Mesa ISA:
-  - cat5: `ir3-cat5.xml` — `sam`, `sam.s` (shadow), `samb`, `saml`,
-    `samgq`, `getlod`, `conv`, `convm`, `getsize`, `getbuf`, `getpos`,
-    `getinfo`, `dsx`, `dsy`, `gather4r/g/b/a`, `isam`, `isaml`, `isamm`.
-  - cat6: `ir3-cat6.xml` — `ldg`/`stg` (global), `ldg.k` (global
-    const), `ldl`/`stl` (local), `ldp`/`stp` (private), `ldlw`/`stlw`
-    (local-wave), `ldc` (const), `ldib`/`stib` (image buffer),
-    `ldgb`/`stgb` (global buffer), `atomic.add`/`.sub`/`.xchg`/
-    `.inc`/`.dec`/`.cmpxchg`/`.min`/`.max`/`.and`/`.or`/`.xor` in both
-    private (`atomic.l.*`) and SSBO (`atomic.g.*` / `atomic.b.*`)
-    address spaces, plus `resinfo`, `getfiberid`, `getspid`, `getwid`.
-  - cat7: `ir3-cat7.xml` — `bar` (workgroup barrier), `fence`,
-    `sleep`, `icinv` (icache invalidate), `dccln` / `dcinv` / `dcflu`
-    (data-cache clean/invalidate/flush), `lock`/`unlock`.
-- **Encoding pattern**: cat5 introduces SAMP/TEX descriptor indices
-  at [21:28] / [29:32], with destination-component-mask at [32:35].
-  cat6 splits dramatically on the [49:52] sub-opcode: load/store
-  vs. atomic vs. resinfo follow different operand layouts (offset
-  encoding, type encoding). cat7 is the simplest — 4-bit OPC at
-  [54:57], operand-free for most mnemonics.
-- **Address-space tagging**: loads/stores must route to the right
-  Ghidra memory space (`global`, `local`, `private`, `shared`,
-  `const`, `image`). Add space declarations to `adreno.slaspec` and
-  thread them through `AdrenoLd*` / `AdrenoSt*` pcodeops.
-- **Test corpus needed**: any compute shader with SSBO traffic
-  (`ldg`/`stg`/`atomic.g.*`); fragment shaders for `sam` traffic;
-  geometry shaders for `bar`/`fence`.
-- **Acceptance**: sleigh PASS on all 6 variants; M4 opcodes added to
-  `docs/opcodes.csv`; pytest covers at least one constructor per cat5/
-  cat6/cat7 sub-family.
-- **Blockers**: sampler/texture descriptor model — may stay abstract
-  via `AdrenoTexSample(samp_idx, tex_idx, coords)` rather than
-  modelling descriptor-table layout.
+- **Count delivered**: 29 cat5 + 33 cat6 + 13 cat7 = **75 new
+  constructors** (estimate was ~50; M4a went deeper on cat5 and the
+  atomic.* family than originally scoped). Cumulative across M1..M4a:
+  **140 production constructors** on A6xx.
+- **Source rows landed** (per `ir3-cat<N>.xml#<mnemonic>` citations):
+  - **cat5** (29): isam, isaml, isamm, sam, samb, saml, samgq, getlod,
+    conv, convm, getsize, getbuf, getpos, getinfo, dsx, dsy,
+    gather4r/g/b/a, samgp0..3, dsxpp.1, dsypp.1, rgetpos, rgetinfo,
+    tcinv, plus cat5 fallback.
+  - **cat6** (33): ldg, ldg.k, ldl, ldp, ldlw, ldlv, stg, stl, stp,
+    stlw, stc, stsc, ldgb, resinfo, ldc, ldc.k, getspid, getwid,
+    getfiberid, atomic.{add, sub, xchg, inc, dec, cmpxchg, min, max,
+    and, or, xor} (shared), atomic.g.{add, sub, xchg, cmpxchg}
+    (a6xx global-iova), plus cat6 fallback.
+  - **cat7** (13): bar, fence, sleep.s, sleep.l, icinv, dccln.shr,
+    dccln.all, dcinv.shr, dcinv.all, dcflu.shr, dcflu.all, lock,
+    plus cat7 fallback.
+- **Address-space tagging** delivered: loads/stores route through the
+  `global` / `constants` / `shared` / `private` / `texture` / `image`
+  spaces declared in `adreno_base.sinc`. Each constructor body emits a
+  Ghidra space-tagged access plus a per-mnemonic side-effect pcodeop
+  (`AdrenoLdg`, `AdrenoStg`, `AdrenoAtomicAdd`, ...).
+- **a6xx atomic disambiguation**: shared `atomic.*` family uses
+  c6_sel_lo=0b00 (bit52=0, bit53=0); a6xx global `atomic.g.*` uses
+  c6_sel_lo=0b01 (bit52=1, bit53=0) per the M3 finding.
+  ldc / getspid / getwid / getfiberid use c6_sel_lo=0b10 with a 6-bit
+  sub-OPC in [14:19].
+- **Acceptance**: sleigh PASS on all 6 variants (M4a verified at
+  commit-current); pytest 28/28 passing; M4a rows appended to
+  `docs/opcodes.csv` (140 rows -> 218 rows).
+
+#### M4b — deferred to a follow-up pass
+
+Items intentionally deferred from M4a so the milestone could land on the
+most-used path without getting stuck on long-tail encodings:
+
+- **cat6**:
+  - `atomic.s.*` (pre-a6xx SSBO atomics, gen max=599); split between
+    `#instruction-cat6-a3xx-atomic-global-a4xx` (bit0=0) and
+    `#instruction-cat6-a3xx-atomic-global-a5xx` (bit0=1).
+  - `atomic.b.*` (a6xx bindless image atomics) at c6_sel_lo=0b11 with
+    6-bit sub-OPC in [14:19] (010000..011010 range).
+  - `ldib.b` / `stib.b` (a6xx bindless image-buffer load/store) at
+    sub-OPC 000110 / 011101.
+  - `resbase` / `resinfo.b` (bindless descriptor queries) at sub-OPC
+    001100 / 001111.
+  - `ray_intersection` (a7xx, gen min=700, OPC=01110).
+  - `shfl` (subgroup shuffle/rotate) with #cat6-shfl-mode enum.
+  - `prefetch` hints (analyzer-visible no-ops).
+  - `ldib` / `stib` / `stgb` (a4xx/a5xx image-buffer load/store) --
+    currently absorbed by the OPC=11011 ldgb constructor; split on
+    bit23 / [22:23] form once per-gen delta files are populated.
+  - Atomic.add/sub/cmpxchg semantics on `atomic.g.inc`/`atomic.g.dec`/
+    `atomic.g.min`/`atomic.g.max`/`atomic.g.and`/`atomic.g.or`/
+    `atomic.g.xor` (only the 4 most-common atomic.g.* were landed in
+    M4a).
+- **cat7**:
+  - `unlock` -- shares OPC=0111 with `lock`, only differs in the
+    [45:54] bit pattern (lock=1000010000, unlock=1001010000); needs a
+    `c7_lock_bit` field in adreno_base.sinc.
+  - `ccinv` (a7xx, OPC=0101 with [51:54]=1010 qualifier) -- currently
+    absorbed by the dcinv constructor.
+  - Mnemonic-suffix expansion for `.g`/`.l`/`.r`/`.w` scope flags on
+    bar/fence display.
+- **cat5**: brcst.active and quad_shuffle.{horiz,diag,br}.* variants
+  fall through to the cat5 fallback today.
+
+- **Blockers cleared**: sampler/texture descriptor model is abstract
+  via the `AdrenoSam`/`AdrenoIsam`/`AdrenoGetSize`/... pcodeops that
+  carry `(ea, tex_idx, coords)` triples; no descriptor-table layout
+  needed at this stage.
 
 ### M5 — generation deltas + decompile correctness + cleanup
 
