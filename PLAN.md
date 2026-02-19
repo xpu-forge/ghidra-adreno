@@ -357,6 +357,44 @@ most-used path without getting stuck on long-tail encodings:
   captured ir3 from `turnip` runs across vertex/fragment/compute
   stages on A6xx and A7xx).
 
+## Validation
+
+Two layers of automated validation guard the SLEIGH module against
+encoding drift:
+
+1. **SLEIGH compile gate** (`tests/test_sleigh_compile.py`) — invokes
+   `$GHIDRA_INSTALL_DIR/support/sleigh -a data/languages` and asserts
+   `6 languages successfully compiled`, zero errors, on every commit.
+2. **XML cross-validation** (`tests/test_ir3_xml_validation.py`) — parses
+   Mesa's ir3 isaspec XML (read from `tests/upstream/`) via
+   `scripts/parse_ir3_xml.py` and asserts that every named SLEIGH
+   constructor's mnemonic + OPC literal matches the upstream
+   `ir3-cat<N>.xml` bitset tree bit-for-bit. Per-axis checks cover:
+   - primary OPC literal (`opc_lo`, `c1_opc`..`c7_opc`);
+   - cat0 bit-49 group selector + 3-bit `brtype`;
+   - cat3 bit-13 AL OP toggle (legacy vs cat3-alt tree);
+   - cat6 `sel_lo` at [52:53] (a6xx shared / global / sub-OPC selector);
+   - coverage-gap report (non-fatal, prints the punch list of upstream
+     mnemonics not yet covered in SLEIGH — currently 66 entries split
+     across cat1 (11) / cat2 (6) / cat5 (8) / cat6 (38) / cat7 (3),
+     matching the M4b/M5 deferred-items list).
+
+Coverage caveat: A3xx and A4xx are not in the `isaspec` XML tree (see
+Notes below), so the XML oracle only checks the A5xx+ baseline. The
+A3xx/A4xx delta files stay scaffolds until upstream Mesa adds them.
+
+Refresh procedure: point the validator at a newer Mesa checkout,
+regenerate the parser output, and reconcile any new mismatches surfaced
+by the validator.
+
+The validator confirms the M3 reclassification finding
+(`cmps.*` / `cmpv.*` are cat2 sub-opcodes in current
+Mesa, not cat4 as in older drafts): the SLEIGH `:"cmps.f."^c2_cond`
+family at `c2_opc=0b000101` lines up with upstream `cmps.f` at
+`ir3-cat2.xml` opc=000101, and likewise for the .u/.s variants. No
+mid-pass OPC mismatches were surfaced by the initial validator run on
+the M4a-complete tree.
+
 ## Notes
 
 - Prior art: there is no public production-quality Ghidra ir3 module
