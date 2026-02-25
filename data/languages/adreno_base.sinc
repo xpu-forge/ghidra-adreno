@@ -370,6 +370,8 @@ define token instr64(64)
     c6_size        = (24, 26)       # SIZE (#vec components) for ldg/stg
     c6_off13       = (1, 13) signed # signed 13-bit offset (ldg / ldl / ldp)
     c6_ldc_offset  = (9, 10)        # ldc OFFSET (D_MINUS_ONE)
+    c6_addr_a      = (0, 0)         # ".a" / gen-disambiguator bit (a4xx=0, a5xx+=1)
+    c6_shfl_mode   = (45, 47)       # shfl MODE selector (xor/up/down/rup/rdown)
 
     # ------------------------------------------------------------------
     # cat7 fields (transcribed from ir3-cat7.xml).

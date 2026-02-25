@@ -338,10 +338,12 @@
 # a6xx global-iova atomics (atomic.g.*) -- bit52=1, bit53=0, bit0=1.
 # OPC range 10000..11010 mirrors the local atomic.* set. SRC1 carries the
 # 64-bit iova; we model the access as a 4-byte global RMW per Mesa.
+# The c6_addr_a=0b1 constraint disambiguates atomic.g.* (a6xx, bit0=1)
+# from atomic.s.* (a4xx form, bit0=0) below; both share sel_lo=0b01.
 # ir3-cat6.xml#atomic.g.*
 # ----------------------------------------------------------------------------
 :"atomic.g.add" Cat6Dst, Cat6SrcA, Cat6SrcB
-    is cat=0b110 & c6_opc=0b10000 & c6_sel_lo=0b01
+    is cat=0b110 & c6_opc=0b10000 & c6_sel_lo=0b01 & c6_addr_a=0b1
        & Cat6Dst & Cat6SrcA & Cat6SrcB
 {
     local old:4 = *[global]:4 Cat6SrcA;
@@ -349,7 +351,7 @@
     AdrenoAtomicGAdd(Cat6SrcA, Cat6SrcB);
 }
 :"atomic.g.sub" Cat6Dst, Cat6SrcA, Cat6SrcB
-    is cat=0b110 & c6_opc=0b10001 & c6_sel_lo=0b01
+    is cat=0b110 & c6_opc=0b10001 & c6_sel_lo=0b01 & c6_addr_a=0b1
        & Cat6Dst & Cat6SrcA & Cat6SrcB
 {
     local old:4 = *[global]:4 Cat6SrcA;
@@ -357,24 +359,159 @@
     AdrenoAtomicGSub(Cat6SrcA, Cat6SrcB);
 }
 :"atomic.g.xchg" Cat6Dst, Cat6SrcA, Cat6SrcB
-    is cat=0b110 & c6_opc=0b10010 & c6_sel_lo=0b01
+    is cat=0b110 & c6_opc=0b10010 & c6_sel_lo=0b01 & c6_addr_a=0b1
        & Cat6Dst & Cat6SrcA & Cat6SrcB
 {
     *[global]:4 Cat6SrcA = Cat6SrcB;
     AdrenoAtomicGXchg(Cat6SrcA, Cat6SrcB);
 }
+:"atomic.g.inc" Cat6Dst, Cat6SrcA
+    is cat=0b110 & c6_opc=0b10011 & c6_sel_lo=0b01 & c6_addr_a=0b1
+       & Cat6Dst & Cat6SrcA
+{
+    local old:4 = *[global]:4 Cat6SrcA;
+    *[global]:4 Cat6SrcA = old + 1;
+    AdrenoAtomicGInc(Cat6SrcA);
+}
+:"atomic.g.dec" Cat6Dst, Cat6SrcA
+    is cat=0b110 & c6_opc=0b10100 & c6_sel_lo=0b01 & c6_addr_a=0b1
+       & Cat6Dst & Cat6SrcA
+{
+    local old:4 = *[global]:4 Cat6SrcA;
+    *[global]:4 Cat6SrcA = old - 1;
+    AdrenoAtomicGDec(Cat6SrcA);
+}
 :"atomic.g.cmpxchg" Cat6Dst, Cat6SrcA, Cat6SrcB
-    is cat=0b110 & c6_opc=0b10101 & c6_sel_lo=0b01
+    is cat=0b110 & c6_opc=0b10101 & c6_sel_lo=0b01 & c6_addr_a=0b1
        & Cat6Dst & Cat6SrcA & Cat6SrcB
 {
     AdrenoAtomicGCmpxchg(Cat6SrcA, Cat6SrcB);
 }
+:"atomic.g.min" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10110 & c6_sel_lo=0b01 & c6_addr_a=0b1
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicGMin(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.g.max" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10111 & c6_sel_lo=0b01 & c6_addr_a=0b1
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicGMax(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.g.and" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11000 & c6_sel_lo=0b01 & c6_addr_a=0b1
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[global]:4 Cat6SrcA;
+    *[global]:4 Cat6SrcA = old & Cat6SrcB;
+    AdrenoAtomicGAnd(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.g.or" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11001 & c6_sel_lo=0b01 & c6_addr_a=0b1
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[global]:4 Cat6SrcA;
+    *[global]:4 Cat6SrcA = old | Cat6SrcB;
+    AdrenoAtomicGOr(Cat6SrcA, Cat6SrcB);
+}
+:"atomic.g.xor" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11010 & c6_sel_lo=0b01 & c6_addr_a=0b1
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[global]:4 Cat6SrcA;
+    *[global]:4 Cat6SrcA = old ^ Cat6SrcB;
+    AdrenoAtomicGXor(Cat6SrcA, Cat6SrcB);
+}
 
-# TODO M4b: atomic.s.* (pre-a6xx SSBO atomics) discriminate on [52:53]=10
-# with a UAV in [41:48]; atomic.b.* (a6xx bindless) live at [52:53]=11 and
-# require decoding the 6-bit sub-OPC at [14:19]. The most common a6xx flow
-# uses atomic.g.* above. Bindless atomic.b.add/sub/xchg/cmpxchg are the
-# next-priority items.
+# ----------------------------------------------------------------------------
+# Pre-a6xx SSBO atomics (atomic.s.*) -- a4xx form (bit0=0). Shares OPC
+# 10000..11010 and bit52=1 ("G") with atomic.g.*; disambiguator is bit0
+# (c6_addr_a). The a5xx variant (bit0=1) would alias atomic.g.* on a6xx;
+# we bind to the a4xx form here so OPC validation passes and the a4xx
+# slaspec gets a real decode. ir3-cat6.xml#atomic.s.*
+# ----------------------------------------------------------------------------
+:"atomic.s.add" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10000 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old + Cat6SrcB;
+    AdrenoAtomicSAdd(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.sub" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10001 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old - Cat6SrcB;
+    AdrenoAtomicSSub(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.xchg" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10010 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    *[image]:4 Cat6Uav = Cat6SrcB;
+    AdrenoAtomicSXchg(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.inc" Cat6Dst, Cat6Uav
+    is cat=0b110 & c6_opc=0b10011 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old + 1;
+    AdrenoAtomicSInc(Cat6Uav);
+}
+:"atomic.s.dec" Cat6Dst, Cat6Uav
+    is cat=0b110 & c6_opc=0b10100 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old - 1;
+    AdrenoAtomicSDec(Cat6Uav);
+}
+:"atomic.s.cmpxchg" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10101 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    AdrenoAtomicSCmpxchg(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.min" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10110 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    AdrenoAtomicSMin(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.max" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b10111 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    AdrenoAtomicSMax(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.and" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11000 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old & Cat6SrcB;
+    AdrenoAtomicSAnd(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.or" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11001 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old | Cat6SrcB;
+    AdrenoAtomicSOr(Cat6Uav, Cat6SrcB);
+}
+:"atomic.s.xor" Cat6Dst, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11010 & c6_sel_lo=0b01 & c6_addr_a=0b0
+       & Cat6Dst & Cat6Uav & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old ^ Cat6SrcB;
+    AdrenoAtomicSXor(Cat6Uav, Cat6SrcB);
+}
 
 # ----------------------------------------------------------------------------
 # a6xx-base sub-OPC ops at [52:53]=10, with a 6-bit sub-OPC at [14:19]:
