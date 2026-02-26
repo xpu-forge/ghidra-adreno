@@ -577,8 +577,80 @@
     AdrenoGetFiberId();
 }
 
-# TODO M4b: ldib.b (sub=000110), stib.b (sub=011101), resinfo.b (sub=001111),
-# resbase (sub=001100), shfl (a6xx variant), prefetch hints.
+# ----------------------------------------------------------------------------
+# a6xx bindless IBO atomics (atomic.b.*) -- c6_opc=00000, sel_lo=0b11,
+# 6-bit sub-OPC at [14:19]. Mesa explicitly notes "no inc/dec" in the XML
+# for atomic.b -- only add/sub/xchg/cmpxchg/min/max/and/or/xor are defined.
+# ir3-cat6.xml#atomic.b.*
+# ----------------------------------------------------------------------------
+:"atomic.b.add" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b010000
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old + Cat6SrcB;
+    AdrenoAtomicBAdd(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.sub" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b010001
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old - Cat6SrcB;
+    AdrenoAtomicBSub(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.xchg" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b010010
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    *[image]:4 Cat6Uav = Cat6SrcB;
+    AdrenoAtomicBXchg(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.cmpxchg" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b010101
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicBCmpxchg(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.min" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b010110
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicBMin(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.max" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b010111
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    AdrenoAtomicBMax(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.and" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b011000
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old & Cat6SrcB;
+    AdrenoAtomicBAnd(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.or" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b011001
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old | Cat6SrcB;
+    AdrenoAtomicBOr(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+:"atomic.b.xor" Cat6Dst, Cat6Uav, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b11 & c6_sub_opc=0b011010
+       & Cat6Dst & Cat6Uav & Cat6SrcA & Cat6SrcB
+{
+    local old:4 = *[image]:4 Cat6Uav;
+    *[image]:4 Cat6Uav = old ^ Cat6SrcB;
+    AdrenoAtomicBXor(Cat6Uav, Cat6SrcA, Cat6SrcB);
+}
+
+# TODO M4b: resinfo.b sub=001111 / resbase sub=001100 / shfl (a6xx) added
+# in chunks 3-4 below.
 
 # ----------------------------------------------------------------------------
 # Fallback for cat6 OPC values not individually decoded (bindless image
