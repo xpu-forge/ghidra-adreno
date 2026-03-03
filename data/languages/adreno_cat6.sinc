@@ -58,15 +58,28 @@
 # at [41:48] carries the SSBO descriptor; we surface it via Cat6Uav.
 # ----------------------------------------------------------------------------
 
-# ldg (OPC=00000, [52:53]=00) -- load global, immediate-offset form.
+# ldg (OPC=00000, [52:53]=00, bit22=0) -- load global, immediate-offset form.
 # ir3-cat6.xml#ldg
 :"ldg" Cat6Dst, Cat6Uav, Cat6Off
-    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b00
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b00 & c6_ldg_a_flag=0b0
        & Cat6Dst & Cat6Uav & Cat6Off
 {
     local ea:4 = Cat6Uav + Cat6Off;
     local val:4 = *[global]:4 ea;
     AdrenoLdg(val);
+}
+
+# ldg.a (OPC=00000, [52:53]=00, bit22=1) -- load global, register-offset
+# form (a6xx+; the address is SRC1 + (SRC2<<SRC2_SHIFT + OFF)<<TYPE_SHIFT).
+# Disambiguates from ldg via the bit-22 "reg offset ldg form" flag.
+# ir3-cat6.xml#ldg.a
+:"ldg.a" Cat6Dst, Cat6Uav, Cat6Off
+    is cat=0b110 & c6_opc=0b00000 & c6_sel_lo=0b00 & c6_ldg_a_flag=0b1
+       & Cat6Dst & Cat6Uav & Cat6Off
+{
+    local ea:4 = Cat6Uav + Cat6Off;
+    local val:4 = *[global]:4 ea;
+    AdrenoLdgA(val);
 }
 
 # ldg.k (OPC=00000, [52:53]=01) -- load global constant. The constant /
@@ -90,6 +103,18 @@
     local ea:4 = Cat6Uav + Cat6Off;
     *[global]:4 ea = Cat6SrcA;
     AdrenoStg(Cat6SrcA);
+}
+
+# stg.a (OPC=00011, [52:53]=01) -- store global, register-offset form
+# (a6xx+). Selector bit52=1, bit53=0 distinguishes from stg above.
+# ir3-cat6.xml#stg.a
+:"stg.a" Cat6SrcA, Cat6Uav, Cat6Off
+    is cat=0b110 & c6_opc=0b00011 & c6_sel_lo=0b01
+       & Cat6SrcA & Cat6Uav & Cat6Off
+{
+    local ea:4 = Cat6Uav + Cat6Off;
+    *[global]:4 ea = Cat6SrcA;
+    AdrenoStgA(Cat6SrcA);
 }
 
 # ----------------------------------------------------------------------------
@@ -221,10 +246,64 @@
     AdrenoLdgb(val);
 }
 
-# ldib (OPC=11011, [52:53]=00 with bit23=0 path) -- a5xx/a4xx image-buffer
-# load. Shares OPC with ldgb in the XML; treat both as image-space loads
-# until M4b separates by bit23. ir3-cat6.xml#ldib (a5xx tree)
-# TODO M4b: split ldib vs ldgb on bit23.
+# ldib (OPC=00110) -- pre-a6xx image-buffer load. Distinct OPC from ldgb
+# (11011); the a5xx form sets bit0=1. ir3-cat6.xml#ldib
+:"ldib" Cat6Dst, Cat6Uav, Cat6Src
+    is cat=0b110 & c6_opc=0b00110 & c6_addr_a=0b1
+       & Cat6Dst & Cat6Uav & Cat6Src
+{
+    local ea:4 = Cat6Uav + Cat6Src;
+    local val:4 = *[image]:4 ea;
+    AdrenoLdib(val);
+}
+
+# stgb (OPC=11100) -- pre-a6xx global-buffer store. Shares OPC with stc
+# (a6xx store-constant); we bind stgb on c6_addr_a=0b1 (a5xx form, bit0=1)
+# to make it more specific than the unconstrained stc constructor.
+# ir3-cat6.xml#stgb
+:"stgb" Cat6SrcA, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11100 & c6_addr_a=0b1
+       & Cat6SrcA & Cat6Uav & Cat6SrcB
+{
+    local ea:4 = Cat6Uav + Cat6SrcA;
+    *[image]:4 ea = Cat6SrcB;
+    AdrenoStgb(Cat6SrcB);
+}
+
+# stib (OPC=11101) -- pre-a6xx image-buffer store. Shares OPC with stsc
+# (a7xx store-shared-constant); we bind stib on c6_addr_a=0b1 (a5xx form)
+# so the more-specific match wins when bit0=1. ir3-cat6.xml#stib
+:"stib" Cat6SrcA, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11101 & c6_addr_a=0b1
+       & Cat6SrcA & Cat6Uav & Cat6SrcB
+{
+    local ea:4 = Cat6Uav + Cat6SrcA;
+    *[image]:4 ea = Cat6SrcB;
+    AdrenoStib(Cat6SrcB);
+}
+
+# ldib.b (sub-OPC=000110, [52:53]=10) -- a6xx+ bindless image-buffer load.
+# Mesa's #instruction-cat6-a6xx-ibo-load-store leaves [54:58] as an
+# OFFSET_LO field (not an OPC), so we deliberately do NOT bind c6_opc.
+# The sub-OPC at [14:19] is the real discriminator. ir3-cat6.xml#ldib.b
+:"ldib.b" Cat6Dst, Cat6Uav, Cat6SrcA
+    is cat=0b110 & c6_sel_lo=0b10 & c6_sub_opc=0b000110
+       & Cat6Dst & Cat6Uav & Cat6SrcA
+{
+    local val:4 = *[image]:4 Cat6Uav;
+    AdrenoLdibB(val);
+}
+
+# stib.b (sub-OPC=011101, [52:53]=10) -- a6xx+ bindless image-buffer store.
+# Like ldib.b, no c6_opc pin: bits [54:58] are OFFSET_LO in this tree.
+# ir3-cat6.xml#stib.b
+:"stib.b" Cat6SrcA, Cat6Uav, Cat6SrcB
+    is cat=0b110 & c6_sel_lo=0b10 & c6_sub_opc=0b011101
+       & Cat6SrcA & Cat6Uav & Cat6SrcB
+{
+    *[image]:4 Cat6Uav = Cat6SrcB;
+    AdrenoStibB(Cat6SrcB);
+}
 
 # ----------------------------------------------------------------------------
 # Pre-a6xx SSBO atomics (atomic.s.*) and a6xx global-iova atomics
