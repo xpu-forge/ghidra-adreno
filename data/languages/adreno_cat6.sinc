@@ -732,8 +732,54 @@
 # in chunks 3-4 below.
 
 # ----------------------------------------------------------------------------
-# Fallback for cat6 OPC values not individually decoded (bindless image
-# load/store, prefetch, ray_intersection, alias, etc.).
+# resbase / resinfo.b -- a6xx bindless descriptor queries.
+# Both share the #cat6-a6xx-ibo-1src parent which pins c6_opc=00000 and
+# splits on the 6-bit sub-OPC at [14:19]: 001100 = resbase, 001111 =
+# resinfo.b. ir3-cat6.xml#resbase #resinfo.b
+# ----------------------------------------------------------------------------
+:"resbase" Cat6Dst, Cat6Uav
+    is cat=0b110 & c6_opc=0b00000 & c6_sub_opc=0b001100
+       & Cat6Dst & Cat6Uav
+{
+    AdrenoResbase(Cat6Uav);
+}
+
+:"resinfo.b" Cat6Dst, Cat6Uav
+    is cat=0b110 & c6_opc=0b00000 & c6_sub_opc=0b001111
+       & Cat6Dst & Cat6Uav
+{
+    AdrenoResinfoB(Cat6Uav);
+}
+
+# ----------------------------------------------------------------------------
+# shfl (OPC=11011, sel_lo=0b10) -- subgroup shuffle / rotate (a6xx+).
+# Shares OPC 11011 with ldgb; we bind on c6_sel_lo=0b10 to make shfl the
+# more-specific match. MODE at [45:47] selects xor/up/down/rup/rdown.
+# ir3-cat6.xml#shfl
+# ----------------------------------------------------------------------------
+:"shfl" Cat6Dst, Cat6SrcA, Cat6SrcB
+    is cat=0b110 & c6_opc=0b11011 & c6_sel_lo=0b10
+       & Cat6Dst & Cat6SrcA & Cat6SrcB
+{
+    AdrenoShfl(Cat6SrcA, Cat6SrcB);
+}
+
+# ----------------------------------------------------------------------------
+# ray_intersection (OPC=01110, a7xx+) -- ray-tracing acceleration-structure
+# probe. SRC1 is a 64-bit pointer to the descriptor; the remaining sources
+# carry ray origin/direction/payload. We surface as a pcodeop hand-off.
+# ir3-cat6.xml#ray_intersection
+# ----------------------------------------------------------------------------
+:"ray_intersection" Cat6Dst, Cat6SrcA
+    is cat=0b110 & c6_opc=0b01110
+       & Cat6Dst & Cat6SrcA
+{
+    AdrenoRayIntersect(Cat6SrcA);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat6 OPC values not individually decoded (prefetch, alias,
+# and exotic a8xx descriptor-query variants).
 # ----------------------------------------------------------------------------
 :cat6 is cat=0b110
 {
