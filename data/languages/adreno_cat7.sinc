@@ -103,25 +103,44 @@
 }
 
 # ----------------------------------------------------------------------------
-# lock / unlock (OPC=0111, a7xx+). These are observed at end-of-shader on
-# compute pipelines. Distinguished by bits [45:54] in the XML; both share
-# OPC=0111 and we surface them with separate pcodeops.
+# lock / unlock (OPC=0111, a7xx+). Both share OPC=0111 and differ only at
+# bit 51 inside the [45:54] envelope: lock=1000010000 (bit51=0),
+# unlock=1001010000 (bit51=1). We reuse the c7_sleep_dur field (bit 51).
 # ir3-cat7.xml#lock #unlock
 # ----------------------------------------------------------------------------
-# NOTE M4b: lock/unlock share c7_opc=0111 and only differ in the
-# [45:54] pattern (lock=1000010000, unlock=1001010000). With the current
-# token field set the two would collide; we emit a single `lock` form
-# here as the dominant disassembly and leave the unlock split for M4b
-# once a c7_lock_bit field is added to adreno_base.sinc.
-:"lock" is cat=0b111 & c7_opc=0b0111
+:"lock" is cat=0b111 & c7_opc=0b0111 & c7_sleep_dur=0
 {
     AdrenoLock();
 }
 
+:"unlock" is cat=0b111 & c7_opc=0b0111 & c7_sleep_dur=1
+{
+    AdrenoUnlock();
+}
+
 # ----------------------------------------------------------------------------
-# Fallback for cat7 OPC values not individually decoded (ccinv at
-# [51:54]=1010 + OPC=0101 falls into dcinv above today; M4b should split
-# it on the [51:54] qualifier).
+# ccinv (OPC=0101, [51:54]=1010, a7xx+). Workgroup cache invalidate.
+# Shares OPC=0101 with dcinv; ccinv pins bits [51:54]=1010 (4 bits) which
+# is strictly more specific than dcinv's bit-51-only c7_dctype constraint,
+# so SLEIGH picks ccinv when the marker matches. ir3-cat7.xml#ccinv
+# ----------------------------------------------------------------------------
+:"ccinv" is cat=0b111 & c7_opc=0b0101 & c7_ccinv_mark=0b1010
+{
+    AdrenoCcinv();
+}
+
+# ----------------------------------------------------------------------------
+# alias (OPC=1000, a7xx+). Populates a per-scope alias table so subsequent
+# texture / memory instructions can read immediates / constants from the
+# table instead of re-encoding them. ir3-cat7.xml#alias
+# ----------------------------------------------------------------------------
+:"alias" is cat=0b111 & c7_opc=0b1000
+{
+    AdrenoAlias();
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat7 OPC values not individually decoded.
 # ----------------------------------------------------------------------------
 :cat7 is cat=0b111
 {

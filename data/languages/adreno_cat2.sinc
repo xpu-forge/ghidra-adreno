@@ -409,9 +409,52 @@
 }
 
 # ----------------------------------------------------------------------------
-# Fallback for cat2 sub-opcodes that aren't decoded individually
-# (e.g. bary.f / flat.b / mul.f.mul2 / add.f.mul2 / add.f.div2 -- newer
-# A7xx/A8xx additions).
+# Fragment-shader interpolation 2-source ops -- OPC=111001 shared by
+# bary.f (smooth interpolant fetch, bit50=0) and flat.b (flat interpolant
+# fetch, bit50=1, a6xx+). ir3-cat2.xml#bary.f #flat.b
+# ----------------------------------------------------------------------------
+:"bary.f" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b111001 & c2_bary_flat=0b0
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoBaryF(Cat2Src1, Cat2Src2);
+}
+:"flat.b" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b111001 & c2_bary_flat=0b1
+       & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoFlatB(Cat2Src1, Cat2Src2);
+}
+
+# ----------------------------------------------------------------------------
+# A7xx scaled-result variants -- mul.f.mul2 / mul.f.div2 / add.f.mul2 /
+# add.f.div2 multiply or divide the result by 2 as a fused step. They
+# share the cat2-2src-cond tree with distinct OPC values.
+# ir3-cat2.xml#mul.f.mul2 #add.f.mul2 #mul.f.div2 #add.f.div2
+# ----------------------------------------------------------------------------
+:"mul.f.mul2" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b100011 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMulFMul2(Cat2Src1, Cat2Src2);
+}
+:"add.f.mul2" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b100100 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoAddFMul2(Cat2Src1, Cat2Src2);
+}
+:"mul.f.div2" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b100101 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoMulFDiv2(Cat2Src1, Cat2Src2);
+}
+:"add.f.div2" Cat2Dst, Cat2Src1, Cat2Src2
+    is cat=0b010 & c2_opc=0b100110 & Cat2Dst & Cat2Src1 & Cat2Src2
+{
+    AdrenoAddFDiv2(Cat2Src1, Cat2Src2);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat2 sub-opcodes that aren't decoded individually.
 # ----------------------------------------------------------------------------
 :cat2 is cat=0b010
 {

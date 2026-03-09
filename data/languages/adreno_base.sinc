@@ -252,6 +252,18 @@ define token instr64(64)
     c1_movmsk_marker_dst_t = (46, 48)
     c1_movmsk_marker_src_t = (50, 52)
 
+    # cat1 sub-OPC at [40:41] for the swz/gat/sct multi-mov family.
+    # Overlaps c1_repeat; swz/gat/sct deliberately repurpose the REPEAT
+    # field for variant selection (00=swz, 01=gat, 10=sct).
+    c1_sub_opc     = (40, 41)
+
+    # cat1 movs marker (bit 31 inside the mov-gpr-shaped envelope: mov-gpr
+    # pins bit31=0 via `<pattern low="11" high="31">000...</pattern>`; movs
+    # pins bit31=1).
+    c1_movs_mark   = (31, 31)
+    # movs INVOCATION-source toggle at bit 30 (0=immed, 1=a0.x).
+    c1_movs_a0     = (30, 30)
+
     # cat2 sub-opcode at [53:58] (6 bits selects each cat2 instruction).
     c2_opc         = (53, 58)
 
@@ -272,6 +284,7 @@ define token instr64(64)
     c2_cond        = (48, 50)
     c2_src2_r      = (51, 51)
     c2_full_flag   = (52, 52)
+    c2_bary_flat   = (50, 50)       # bary.f (0) vs flat.b (1) when OPC=111001
 
     # ------------------------------------------------------------------
     # cat3 fields (transcribed from ir3-cat3.xml).
@@ -349,6 +362,8 @@ define token instr64(64)
     c5_s2en_flag   = (51, 51)       # S2EN/bindless mode flag
     c5_o_flag      = (52, 52)       # .o (offset) flag (tex sub-tree)
     c5_p_flag      = (53, 53)       # .p (projective) flag (tex sub-tree)
+    c5_qsh_var     = (19, 20)       # quad_shuffle variant (brcst/horiz/vert/diag)
+    c5_img_disc    = (50, 50)       # img_bindless hof (0) / pcmn (1) disc bit
 
     # ------------------------------------------------------------------
     # cat6 fields (transcribed from ir3-cat6.xml).
@@ -388,6 +403,11 @@ define token instr64(64)
     c7_dctype      = (51, 51)       # 0=.shr 1=.all
     # cat7 sleep duration.
     c7_sleep_dur   = (51, 51)       # 0=.s short 1=.l long
+    # cat7 ccinv marker at [51:54]=1010 (only valid combo of dcinv-shaped OPC).
+    c7_ccinv_mark  = (51, 54)
+    # cat7 lock/unlock discriminator: patterns differ at bit 51 inside the
+    # [45:54] envelope (lock=1000010000 -> bit51=0, unlock=1001010000 ->
+    # bit51=1). c7_sleep_dur already names bit 51 and is reused here.
 ;
 
 # Predicate-source operand reused across cat0 1-src / 2-src constructors.
@@ -420,7 +440,17 @@ define pcodeop AdrenoMov;          # cat1 mov.<type><type>
 define pcodeop AdrenoCov;          # cat1 cov.<srcType><dstType>
 define pcodeop AdrenoMova;         # cat1 mova / mova1 (a0.x / a1.x writes)
 define pcodeop AdrenoMovMsk;       # cat1 movmsk.w<W>
+define pcodeop AdrenoSwz;          # cat1 swz (parallel pair swap)
+define pcodeop AdrenoGat;          # cat1 gat (gather to N consecutive dst regs)
+define pcodeop AdrenoSct;          # cat1 sct (scatter from one src to N dsts)
+define pcodeop AdrenoMovs;         # cat1 movs (subgroup broadcast)
 define pcodeop AdrenoAddF;         # cat2 add.f
+define pcodeop AdrenoAddFMul2;     # cat2 add.f.mul2 (a7xx)
+define pcodeop AdrenoAddFDiv2;     # cat2 add.f.div2 (a7xx)
+define pcodeop AdrenoMulFMul2;     # cat2 mul.f.mul2 (a7xx)
+define pcodeop AdrenoMulFDiv2;     # cat2 mul.f.div2 (a7xx)
+define pcodeop AdrenoBaryF;        # cat2 bary.f (fragment barycentric)
+define pcodeop AdrenoFlatB;        # cat2 flat.b (a6xx flat interpolant)
 define pcodeop AdrenoAddU;         # cat2 add.u
 define pcodeop AdrenoAddS;         # cat2 add.s
 define pcodeop AdrenoSubU;         # cat2 sub.u
@@ -789,6 +819,7 @@ define pcodeop AdrenoDcflu;        # cat7 dcflu (dcache flush)
 define pcodeop AdrenoCcinv;        # cat7 ccinv (workgroup cache invalidate, a7xx)
 define pcodeop AdrenoLock;         # cat7 lock (a7xx)
 define pcodeop AdrenoUnlock;       # cat7 unlock (a7xx)
+define pcodeop AdrenoAlias;        # cat7 alias (a7xx alias-table populate)
 
 # ----------------------------------------------------------------------------
 # cat5 destination / sampler / texture sub-tables. Uniform 4-byte export so

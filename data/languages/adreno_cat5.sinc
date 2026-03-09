@@ -289,8 +289,72 @@
 }
 
 # ----------------------------------------------------------------------------
-# Fallback for cat5 OPC values not individually decoded (brcst.active,
-# quad_shuffle.* variants, any reserved bits).
+# img_bindless family (OPC=11101) -- VK_QCOM_image_processing intrinsics.
+# Three variants share OPC and split on bits [50, 52]:
+#   img_bindless      [52]=1            (SAD/SSD block matching)
+#   img_bindless.hof  [52]=0, [50]=0    (higher-order filtering)
+#   img_bindless.pcmn [52]=0, [50]=1    (phase-controlled M/N downscale)
+# ir3-cat5.xml#img_bindless #img_bindless.hof #img_bindless.pcmn
+# ----------------------------------------------------------------------------
+:"img_bindless" Cat5Dst
+    is cat=0b101 & c5_opc=0b11101 & c5_o_flag=0b1
+       & Cat5Dst
+{
+    AdrenoTexSample(Cat5Dst);
+}
+:"img_bindless.hof" Cat5Dst
+    is cat=0b101 & c5_opc=0b11101 & c5_o_flag=0b0 & c5_img_disc=0b0
+       & Cat5Dst
+{
+    AdrenoTexSample(Cat5Dst);
+}
+:"img_bindless.pcmn" Cat5Dst
+    is cat=0b101 & c5_opc=0b11101 & c5_o_flag=0b0 & c5_img_disc=0b1
+       & Cat5Dst
+{
+    AdrenoTexSample(Cat5Dst);
+}
+
+# ----------------------------------------------------------------------------
+# brcst.active / quad_shuffle.* (OPC=11111).
+# brcst.active has [53:58]=111110 (c5_opc=11111 AND c5_p_flag=0).
+# quad_shuffle.* has [53:58]=111111 (c5_opc=11111 AND c5_p_flag=1) and
+# splits on bits [19:20]: 00=brcst, 01=horiz, 10=vert, 11=diag.
+# ir3-cat5.xml#brcst.active #quad_shuffle.*
+# ----------------------------------------------------------------------------
+:"brcst.active" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11111 & c5_p_flag=0b0
+       & Cat5Dst & Cat5Src1
+{
+    AdrenoBrcst(Cat5Src1);
+}
+:"quad_shuffle.brcst" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11111 & c5_p_flag=0b1 & c5_qsh_var=0b00
+       & Cat5Dst & Cat5Src1
+{
+    AdrenoQuadShuffle(Cat5Src1);
+}
+:"quad_shuffle.horiz" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11111 & c5_p_flag=0b1 & c5_qsh_var=0b01
+       & Cat5Dst & Cat5Src1
+{
+    AdrenoQuadShuffle(Cat5Src1);
+}
+:"quad_shuffle.vert" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11111 & c5_p_flag=0b1 & c5_qsh_var=0b10
+       & Cat5Dst & Cat5Src1
+{
+    AdrenoQuadShuffle(Cat5Src1);
+}
+:"quad_shuffle.diag" Cat5Dst, Cat5Src1
+    is cat=0b101 & c5_opc=0b11111 & c5_p_flag=0b1 & c5_qsh_var=0b11
+       & Cat5Dst & Cat5Src1
+{
+    AdrenoQuadShuffle(Cat5Src1);
+}
+
+# ----------------------------------------------------------------------------
+# Fallback for cat5 OPC values not individually decoded.
 # ----------------------------------------------------------------------------
 :cat5 is cat=0b101
 {

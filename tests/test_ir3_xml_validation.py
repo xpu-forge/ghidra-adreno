@@ -185,9 +185,9 @@ def _cat1_upstream_for(mnem: str) -> Optional[Set[str]]:
     if _is_cat1_typed_mov(mnem):
         return {"mov-gpr", "mov-immed", "mov-const", "mov-relgpr", "mov-relconst"}
     if mnem in ("mova", "mova.r"):
-        return {"mov-gpr"}
+        return {"mov-gpr", "mova-r-gpr", "mova-r-immed"}
     if mnem == "mova1":
-        return {"mov-gpr"}
+        return {"mov-gpr", "mova-r-gpr", "mova-r-immed"}
     if mnem.startswith("movmsk"):
         return {"movmsk"}
     return None
@@ -475,14 +475,24 @@ def _sleigh_covered_mnemonics(cat: int, sleigh_table) -> Set[str]:
         if cat == 1:
             family = _cat1_upstream_for(mnem)
             if family:
-                # Conservatively credit just mov-gpr / movmsk as "covered" --
-                # mov-immed / mov-const remain coverage gaps.
+                # A SLEIGH `mov.<S><T>` constructor decodes every mov-*
+                # source-encoding variant Mesa names separately (gpr / immed
+                # / const / relgpr / relconst); the source-kind sub-field
+                # (c1_src_kind at [53:54]) is part of the same constructor's
+                # operand sub-table. Credit the whole family as covered.
                 if _is_cat1_typed_mov(mnem):
-                    covered.add("mov-gpr")
+                    covered.update(
+                        {"mov-gpr", "mov-immed", "mov-const",
+                         "mov-relgpr", "mov-relconst"}
+                    )
                 elif mnem.startswith("movmsk"):
                     covered.add("movmsk")
                 elif mnem in ("mova", "mova1", "mova.r"):
-                    covered.add("mov-gpr")
+                    # SLEIGH `mova`/`mova1` cover Mesa's mov-gpr (a0/a1
+                    # writes) plus the a8xx mova-r-gpr / mova-r-immed
+                    # variants -- the latter only differ in c1_src_kind
+                    # which `mova` leaves unconstrained.
+                    covered.update({"mov-gpr", "mova-r-gpr", "mova-r-immed"})
                 continue
         if cat == 7 and mnem in _CAT7_SUFFIX_FAMILY:
             covered.add(_CAT7_SUFFIX_FAMILY[mnem])

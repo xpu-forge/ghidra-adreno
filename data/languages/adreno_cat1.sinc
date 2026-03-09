@@ -170,9 +170,64 @@
 }
 
 # ----------------------------------------------------------------------------
+# Parallel multi-mov family (OPC=10, a5xx+). All three share c1_opc=10 and
+# c1_src_kind=00; the SUB_OPC at [40:41] selects the variant:
+#   swz (00): parallel pair swap (SRC0,SRC1 -> DST0,DST1)
+#   gat (01): gather four SRCs into DST0,DST0+1,DST0+2,DST0+3
+#   sct (10): scatter SRC0,+1,+2,+3 into DST0,DST1,DST2,DST3
+# ir3-cat1.xml#swz #gat #sct
+# ----------------------------------------------------------------------------
+:"swz" Cat1Dst, Cat1Src
+    is cat=0b001 & c1_opc=0b10 & c1_src_kind=0b00 & c1_sub_opc=0b00
+       & Cat1Dst & Cat1Src
+{
+    AdrenoSwz(Cat1Src);
+}
+
+:"gat" Cat1Dst, Cat1Src
+    is cat=0b001 & c1_opc=0b10 & c1_src_kind=0b00 & c1_sub_opc=0b01
+       & Cat1Dst & Cat1Src
+{
+    AdrenoGat(Cat1Src);
+}
+
+:"sct" Cat1Dst, Cat1Src
+    is cat=0b001 & c1_opc=0b10 & c1_src_kind=0b00 & c1_sub_opc=0b10
+       & Cat1Dst & Cat1Src
+{
+    AdrenoSct(Cat1Src);
+}
+
+# ----------------------------------------------------------------------------
+# movs (subgroup broadcast) -- shares c1_opc=00 with mov-gpr; discriminator
+# is bit31 (mov-gpr pins bit31=0, movs pins bit31=1). Two source-kind
+# variants in the XML:
+#   movs-immed: bit30=0, INVOCATION at [23:29]
+#   movs-a0:    bit30=1, INVOCATION sourced from a0.x register
+# Each is bound here as a distinct SLEIGH constructor so the disassembly
+# matches Mesa's two-form rendering. ir3-cat1.xml#movs-immed #movs-a0
+# ----------------------------------------------------------------------------
+:"movs-immed" Cat1Dst, Cat1Src
+    is cat=0b001 & c1_opc=0b00 & c1_src_kind=0b00
+       & c1_movs_mark=0b1 & c1_movs_a0=0b0
+       & Cat1Dst & Cat1Src
+{
+    AdrenoMovs(Cat1Src);
+}
+
+:"movs-a0" Cat1Dst, Cat1Src
+    is cat=0b001 & c1_opc=0b00 & c1_src_kind=0b00
+       & c1_movs_mark=0b1 & c1_movs_a0=0b1
+       & Cat1Dst & Cat1Src
+{
+    AdrenoMovs(Cat1Src);
+}
+
+# ----------------------------------------------------------------------------
 # Fallback so the disassembler advances cleanly through cat1 words that
 # don't match the more specific mov/cov/mova/movmsk constructors above
-# (e.g. OPC=10 swz/gat/sct, or uncommon cov pairs).
+# (e.g. uncommon cov pairs, movs-immed/a0, mova-r-immed/gpr -- the latter
+# are a8xx extensions and use the same c1_opc=00 family as mov-gpr).
 # ----------------------------------------------------------------------------
 :cat1 is cat=0b001
 {
