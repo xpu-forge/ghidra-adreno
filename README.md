@@ -4,23 +4,30 @@
 A Ghidra processor module for disassembling Qualcomm Adreno GPU shader
 binaries (A3xx, A4xx, A5xx, A6xx, A7xx, A8xx).
 
-**Status: M1 complete.** Phase 2 (template upgrade + cat0 control-flow
-decoding on A6xx) has landed. The SLEIGH module compiles cleanly
-across all six variants; cat0 instructions (`nop`, `end`, `ret`, `br`,
-`bany`, `ball`, `brao`, `braa`, `brac`, `brax`, `jump`, `call`, `kill`,
-`emit`, `cut`, `chmask`, `chsh`, `flow_rev`, `bkt`, `getone`, `getlast`,
-`shps`, `shpe`, `predt`, `predf`, `prede`) decode with real bit-level
-encodings transcribed from Freedreno's `ir3-cat0.xml`. cat1..cat7 are
-still placeholders; see [PLAN.md](PLAN.md) for the M2-M5 roadmap.
+**Status: cat0..cat7 decode, UNVALIDATED against real shaders.** The
+SLEIGH module compiles cleanly across all six variants and has 278
+constructors (including per-category fallbacks) covering every
+category of the ir3 shader ISA: cat0 control flow, cat1 moves and
+conversions, cat2 binary ALU, cat3 ternary ALU, cat4 SFU, cat5
+texture/sampler, cat6 memory load/store/atomic, and cat7 barriers and
+cache control. `docs/opcodes.csv` lists 217 opcodes. With a local Mesa
+checkout, `tests/test_ir3_xml_validation.py` checks every constructor's
+opcode bits against Mesa's ir3 isaspec XML and reports no uncovered
+mnemonics in cat0..cat7. Decoded output has not yet been compared with
+`ir3_disasm` on captured shader binaries. See [PLAN.md](PLAN.md) for
+the roadmap.
+
+All six variants currently include the same instruction tables; no
+per-generation delta files exist yet.
 
 | Generation | Era / SoC examples                          | Variant ID                | Status   |
 |------------|---------------------------------------------|---------------------------|----------|
-| A3xx       | Adreno 305/320/330 (Snapdragon S4/600/800)  | `Adreno:LE:32:A3xx`       | cat0 only |
-| A4xx       | Adreno 405/418/420/430 (Snapdragon 6xx/8xx) | `Adreno:LE:32:A4xx`       | cat0 only |
-| A5xx       | Adreno 5xx (Snapdragon 820/835)             | `Adreno:LE:32:A5xx`       | cat0 only |
-| A6xx       | Adreno 6xx (Snapdragon 855/865/8 Gen 1/2)   | `Adreno:LE:32:A6xx`       | **M1 home** |
-| A7xx       | Adreno 7xx (Snapdragon 8 Gen 3+)            | `Adreno:LE:32:A7xx`       | cat0 only |
-| A8xx       | Adreno 8xx (newest, recent flagships)       | `Adreno:LE:32:A8xx`       | cat0 only |
+| A3xx       | Adreno 305/320/330 (Snapdragon S4/600/800)  | `Adreno:LE:32:A3xx`       | shared cat0..cat7 tables; A3xx deltas not modelled |
+| A4xx       | Adreno 405/418/420/430 (Snapdragon 6xx/8xx) | `Adreno:LE:32:A4xx`       | shared cat0..cat7 tables; A4xx deltas not modelled |
+| A5xx       | Adreno 5xx (Snapdragon 820/835)             | `Adreno:LE:32:A5xx`       | shared cat0..cat7 tables |
+| A6xx       | Adreno 6xx (Snapdragon 855/865/8 Gen 1/2)   | `Adreno:LE:32:A6xx`       | **primary target** |
+| A7xx       | Adreno 7xx (Snapdragon 8 Gen 3+)            | `Adreno:LE:32:A7xx`       | shared cat0..cat7 tables |
+| A8xx       | Adreno 8xx (newest, recent flagships)       | `Adreno:LE:32:A8xx`       | shared cat0..cat7 tables |
 
 ## What's here
 
@@ -31,18 +38,18 @@ ghidra-adreno/
 |  |- adreno.pspec             # processor spec
 |  |- adreno.cspec             # compiler spec
 |  |- adreno_base.sinc         # shared address spaces, registers, tokens
-|  |- adreno_cat0.sinc         # M1: control flow / sync / nop
-|  |- adreno_cat1.sinc         # mov / cov (placeholder)
-|  |- adreno_cat2.sinc         # binary ALU (placeholder)
-|  |- adreno_cat3.sinc         # ternary ALU (placeholder)
-|  |- adreno_cat4.sinc         # cmp / sel / SFU (placeholder)
-|  |- adreno_cat5.sinc         # texture (placeholder)
-|  |- adreno_cat6.sinc         # memory (placeholder)
-|  |- adreno_cat7.sinc         # barriers / fence (placeholder)
+|  |- adreno_cat0.sinc         # control flow / sync / nop
+|  |- adreno_cat1.sinc         # mov / cov
+|  |- adreno_cat2.sinc         # binary ALU (incl. cmps / cmpv)
+|  |- adreno_cat3.sinc         # ternary ALU
+|  |- adreno_cat4.sinc         # SFU
+|  |- adreno_cat5.sinc         # texture / sampler
+|  |- adreno_cat6.sinc         # memory load / store / atomic
+|  |- adreno_cat7.sinc         # barriers / fence / cache
 |  |- adreno_misc.sinc         # cross-category shims
 |  +- adreno_<gen>.slaspec     # per-variant @include hubs
 |- docs/
-|  |- ENCODING.md              # bit-layout reference (cat0 + scaffold)
+|  |- ENCODING.md              # bit-layout reference (cat0 detail, cat1..7 shapes)
 |  |- opcodes.csv              # machine-readable opcode table
 |  |- REFERENCES.md            # sources cited (all Freedreno-derived)
 |  |- RISK_ASSESSMENT.md
@@ -60,15 +67,16 @@ ghidra-adreno/
 |  |- opcode_frequency.py      # opcode frequency analysis
 |  |- validate_sleigh.sh       # one-liner sleigh validator
 |  |- ci_test.sh               # CI wrapper
+|  |- parse_ir3_xml.py         # Mesa ir3 XML parser (needs MESA_DIR)
 |  +- generate_sbom.py
 |- src/main/java/adreno/
-|  |- AdrenoAnalyzer.java
-|  +- AdrenoLoader.java
+|  +- AdrenoAnalyzer.java
 |- tests/
 |  |- conftest.py              # synthetic cat0 corpus fixture
-|  |- test_sleigh_compile.py   # sleigh -a runs cleanly
-|  +- test_decode_coverage.py  # 15 unit tests over the decoder
-|- PLAN.md                     # M1..M5 milestone roadmap
+|  |- test_sleigh_compile.py   # sleigh -a runs cleanly (needs GHIDRA_INSTALL_DIR)
+|  |- test_decode_coverage.py  # synthetic-word decoder + opcode-table tests
+|  +- test_ir3_xml_validation.py # opcode bits vs Mesa ir3 XML (needs MESA_DIR)
+|- PLAN.md                     # milestone roadmap
 |- DEVELOPMENT.md
 +- build.gradle, ghidra.gradle, settings.gradle, extension.properties
 ```
@@ -122,11 +130,16 @@ Expected output: "6 languages successfully compiled".
 ### Run the test suite
 
 ```bash
+export GHIDRA_INSTALL_DIR=/path/to/ghidra_PUBLIC   # sleigh compile tests
+export MESA_DIR=/path/to/mesa                      # ir3 XML validation
 python3 -m pytest tests/ -v
 ```
 
-17 tests pass: 15 over the decoder + opcode table, plus 2 that invoke
-`sleigh -a` on the actual SLEIGH spec.
+With both variables set, 50 tests pass: 26 over the decoder and opcode
+table, 22 that check SLEIGH opcode bits against Mesa's ir3 XML, and 2 that
+run `sleigh -a` on the SLEIGH spec. Tests whose variable is unset are
+skipped; Mesa's XML is not included in this repository (see
+[DEVELOPMENT.md](DEVELOPMENT.md)).
 
 ## How to contribute a new category / generation
 

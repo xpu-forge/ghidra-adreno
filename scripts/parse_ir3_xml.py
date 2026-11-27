@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Parse Mesa's ir3 isaspec XML into a per-category mnemonic table.
 
-This script reads Mesa's ir3 isaspec XML from ``tests/upstream/ir3-cat<N>.xml``
-and produces a list of every concrete (named) bitset per category, fully
+This script reads ``src/freedreno/isa/ir3-cat<N>.xml`` from a local Mesa
+checkout (pointed at by the ``MESA_DIR`` environment variable) and produces a list of every concrete (named) bitset per category, fully
 flattening the ``extends`` inheritance chain so each entry surfaces:
 
 * mnemonic name (the bitset's ``name`` attribute, which is the operand-free
@@ -23,7 +23,7 @@ then slice out the OPC range.
 
 Usage::
 
-    python3 scripts/parse_ir3_xml.py [--cat N] [--json]
+    MESA_DIR=/path/to/mesa python3 scripts/parse_ir3_xml.py [--cat N] [--json]
 
 By default prints a human-readable table covering all eight cats. With
 ``--json`` prints a machine-readable structure consumed by the validator
@@ -34,14 +34,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-UPSTREAM_DIR = REPO_ROOT / "tests" / "upstream"
+# Location of the ir3 isaspec XML inside a Mesa source tree.
+MESA_ISA_SUBDIR = Path("src") / "freedreno" / "isa"
+
+
+def mesa_isa_dir() -> Optional[Path]:
+    """Return ``$MESA_DIR/src/freedreno/isa``, or None when MESA_DIR is unset."""
+    mesa = os.environ.get("MESA_DIR")
+    if not mesa:
+        return None
+    return Path(mesa) / MESA_ISA_SUBDIR
+
 
 # Per-category OPC field (matches data/languages/adreno_base.sinc).
 # Tuples are (low_bit, high_bit) inclusive.
@@ -284,9 +294,14 @@ def _chain(bitsets: Dict[str, Bitset], name: str) -> List[str]:
     return out
 
 
-def parse_all(upstream_dir: Path = UPSTREAM_DIR) -> Dict[int, List[MnemonicEntry]]:
+def parse_all(upstream_dir: Optional[Path] = None) -> Dict[int, List[MnemonicEntry]]:
     """Parse every ir3-cat<N>.xml and return a per-category list of
-    concrete mnemonic entries."""
+    concrete mnemonic entries. ``upstream_dir`` defaults to
+    ``$MESA_DIR/src/freedreno/isa``."""
+    if upstream_dir is None:
+        upstream_dir = mesa_isa_dir()
+        if upstream_dir is None:
+            raise RuntimeError("MESA_DIR is not set; point it at a local Mesa checkout")
     out: Dict[int, List[MnemonicEntry]] = {}
     for cat in range(8):
         path = upstream_dir / f"ir3-cat{cat}.xml"
@@ -353,7 +368,14 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    table = parse_all()
+    isa_dir = mesa_isa_dir()
+    if isa_dir is None or not isa_dir.is_dir():
+        sys.stderr.write(
+            "error: set MESA_DIR to a local Mesa checkout "
+            "(expects $MESA_DIR/src/freedreno/isa/ir3-cat<N>.xml)\n"
+        )
+        return 2
+    table = parse_all(isa_dir)
 
     if args.json:
         payload = {

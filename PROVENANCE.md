@@ -14,8 +14,10 @@ This module is AGPL-3.0-or-later; see LICENSE.
 ## Validation status
 
 This module is **not** fully validated against a reference disassembler.
-Encodings marked UNVALIDATED in the README and in `docs/opcodes.csv` are
-best-effort interpretations and should be treated as such.
+`tests/test_ir3_xml_validation.py` checks each constructor's opcode bits
+against Mesa's ir3 isaspec XML (run it with `MESA_DIR` set; see
+DEVELOPMENT.md). Decoded output has not been compared with `ir3_disasm` on
+real shader binaries, so operand decoding should be treated as best-effort.
 
 ## Contributing
 

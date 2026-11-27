@@ -49,7 +49,25 @@ When adding a new generation:
 7. Add a regression test for the binary under tests/.
 ```
 
-`$GHIDRA_INSTALL_DIR=/path/to/ghidra_12.0.4_PUBLIC`
+Set `GHIDRA_INSTALL_DIR` to your Ghidra install, e.g.
+`export GHIDRA_INSTALL_DIR=/path/to/ghidra_12.0.4_PUBLIC`. The SLEIGH
+compile tests skip when it is unset.
+
+## Running the tests
+
+```bash
+export GHIDRA_INSTALL_DIR=/path/to/ghidra_PUBLIC   # enables the sleigh compile tests
+export MESA_DIR=/path/to/mesa                      # enables the ir3 XML validation
+python3 -m pytest tests/ -v
+```
+
+`tests/test_ir3_xml_validation.py` cross-checks every SLEIGH constructor's
+opcode bits against Mesa's ir3 isaspec XML. Mesa's files are not shipped in
+this repository: point `MESA_DIR` at the root of a local Mesa checkout
+(`git clone https://gitlab.freedesktop.org/mesa/mesa.git`); the test reads
+`$MESA_DIR/src/freedreno/isa/ir3-cat<N>.xml`. Without `MESA_DIR` the whole
+module is skipped. `scripts/parse_ir3_xml.py` reads the same location and
+exits with an error if `MESA_DIR` is unset.
 
 ## Common Gradle tasks
 
@@ -118,8 +136,8 @@ Adreno is a unified-shader, predicated, single-issue 64-bit-word design
 - **Category-based opcodes**: instructions are grouped into `cat0..cat6`
   (plus `cat7` on newer parts). Each category has its own sub-opcode
   field layout. The `AdrenoCat0..AdrenoCat7` pcodeops in
-  `adreno_base.sinc` are placeholders for un-decoded categories;
-  cat0 is fully decoded as of M1.
+  `adreno_base.sinc` back the per-category fallback constructors that
+  catch words no specific constructor matches.
 - **Full vs half registers**: `r0` (32-bit) overlaps `r0.x` and `r0.y`
   (16-bit each). Real instructions mix granularities -- FP16 / int16
   paths use the `.x/.y/.z/.w` lane addressing.
@@ -154,8 +172,10 @@ Useful artifacts to mine:
 - Python lint (black/flake8/isort) -- currently lenient (`|| true`).
 - Java build via `gradle buildExtension`.
 - `sleigh -a data/languages` to validate the SLEIGH module.
-- Pytest for `tests/`.
+- Pytest for `tests/` (no Ghidra or Mesa on the test runner, so the
+  sleigh compile tests and the ir3 XML validation skip there).
 - Trivy filesystem scan.
 
 `.github/workflows/release.yml` runs on `v*` tags and creates a GitHub
-release with the extension ZIP and SHA256SUMS.
+release with the extension ZIP, SHA256SUMS and a CycloneDX SBOM
+(`scripts/generate_sbom.py`).

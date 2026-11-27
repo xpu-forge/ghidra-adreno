@@ -2,7 +2,7 @@
 # Qualcomm Adreno GPU - Base Sleigh definitions
 # (shared across A3xx/A4xx/A5xx/A6xx/A7xx/A8xx variants)
 #
-# Status: SCAFFOLD + M1 (cat0 control flow on A6xx).
+# Status: cat0..cat7 constructors, shared by every variant.
 #
 # The Adreno shader ISA is proprietary; the canonical public reference is
 # the Freedreno (Mesa) driver, specifically the machine-readable encoding

@@ -7,8 +7,8 @@
     The Adreno shader ISA is proprietary. The canonical public reference is
     the Freedreno (Mesa) driver — specifically `src/freedreno/ir3` and the
     machine-readable encoding XML under `src/freedreno/isa/`. The variants
-    below cover the publicly identified shader-core generations; SLEIGH
-    instruction tables for each are currently scaffolds (see
+    below cover the publicly identified shader-core generations; every
+    variant currently includes the same cat0..cat7 instruction tables (see
     data/languages/adreno_*.slaspec).
 
     All generations use a 32-bit little-endian address model for shader

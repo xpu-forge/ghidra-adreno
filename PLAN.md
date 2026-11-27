@@ -366,7 +366,8 @@ encoding drift:
    `$GHIDRA_INSTALL_DIR/support/sleigh -a data/languages` and asserts
    `6 languages successfully compiled`, zero errors, on every commit.
 2. **XML cross-validation** (`tests/test_ir3_xml_validation.py`) — parses
-   Mesa's ir3 isaspec XML (read from `tests/upstream/`) via
+   Mesa's ir3 isaspec XML (read from a local Mesa checkout named by
+   `MESA_DIR`; skipped when unset) via
    `scripts/parse_ir3_xml.py` and asserts that every named SLEIGH
    constructor's mnemonic + OPC literal matches the upstream
    `ir3-cat<N>.xml` bitset tree bit-for-bit. Per-axis checks cover:
@@ -375,17 +376,17 @@ encoding drift:
    - cat3 bit-13 AL OP toggle (legacy vs cat3-alt tree);
    - cat6 `sel_lo` at [52:53] (a6xx shared / global / sub-OPC selector);
    - coverage-gap report (non-fatal, prints the punch list of upstream
-     mnemonics not yet covered in SLEIGH — currently 66 entries split
-     across cat1 (11) / cat2 (6) / cat5 (8) / cat6 (38) / cat7 (3),
-     matching the M4b/M5 deferred-items list).
+     mnemonics not yet covered in SLEIGH — 66 entries at the M4a
+     snapshot, now 0 after the cat1/cat2/cat5/cat6/cat7 follow-ups).
 
 Coverage caveat: A3xx and A4xx are not in the `isaspec` XML tree (see
 Notes below), so the XML oracle only checks the A5xx+ baseline. The
 A3xx/A4xx delta files stay scaffolds until upstream Mesa adds them.
 
-Refresh procedure: point the validator at a newer Mesa checkout,
-regenerate the parser output, and reconcile any new mismatches surfaced
-by the validator.
+Refresh procedure: update the local Mesa checkout, regenerate the parser
+output (`python3 scripts/parse_ir3_xml.py`), and reconcile any new
+mismatches surfaced by the validator. Record the Mesa commit checked
+against in the commit message.
 
 The validator confirms the M3 reclassification finding
 (`cmps.*` / `cmpv.*` are cat2 sub-opcodes in current

@@ -1,9 +1,10 @@
 # Adreno (ir3) Instruction Encoding Reference
 
-**STATUS: PARTIAL.** Only cat0 (control flow) has been transcribed from the
-canonical Freedreno reference. Bit positions for cat1..cat7 are documented
-at the category-shape level only; per-opcode constructors will land in
-later milestones.
+**STATUS: PARTIAL.** The SLEIGH module now has constructors for cat0..cat7
+(see `data/languages/adreno_cat*.sinc` and `docs/opcodes.csv`), but this
+document details per-opcode bit layout for cat0 only. cat1..cat7 are
+described here at the category-shape level; the field definitions in
+`data/languages/adreno_base.sinc` are the authoritative layout.
 
 The Adreno shader ISA is proprietary. The canonical public reference is
 the Freedreno driver in Mesa:

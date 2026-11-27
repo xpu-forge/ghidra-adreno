@@ -1,7 +1,7 @@
 """Validate ghidra-adreno SLEIGH against Mesa's ir3 isaspec XML.
 
-This test parses Mesa's ir3 isaspec XML from ``tests/upstream/ir3-cat<N>.xml``
-and the SLEIGH constructors in ``data/languages/adreno_cat<N>.sinc``,
+This test parses Mesa's ``src/freedreno/isa/ir3-cat<N>.xml`` from a local
+Mesa checkout and the SLEIGH constructors in ``data/languages/adreno_cat<N>.sinc``,
 then asserts:
 
 * every named SLEIGH constructor's mnemonic appears in the upstream
@@ -13,7 +13,9 @@ then asserts:
 * coverage gaps (mnemonics in upstream not yet covered by SLEIGH) are
   surfaced as informational output, not test failures.
 
-The test is skipped if the XML files are missing.
+Mesa's XML is not shipped in this repository. Set ``MESA_DIR`` to the root
+of a local Mesa checkout (``git clone https://gitlab.freedesktop.org/mesa/mesa.git``)
+to run these tests; without it every test in this module is skipped.
 """
 
 from __future__ import annotations
@@ -27,11 +29,12 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
-UPSTREAM_DIR = REPO_ROOT / "tests" / "upstream"
 LANGUAGES_DIR = REPO_ROOT / "data" / "languages"
 
 sys.path.insert(0, str(SCRIPTS_DIR))
-from parse_ir3_xml import parse_all, OPC_BITS_PER_CAT  # noqa: E402
+from parse_ir3_xml import mesa_isa_dir, parse_all, OPC_BITS_PER_CAT  # noqa: E402
+
+UPSTREAM_DIR = mesa_isa_dir()
 
 
 # ---------------------------------------------------------------------------
@@ -245,19 +248,21 @@ def _bit_string_matches(upstream_pat: Optional[str], sleigh_val: Optional[str]) 
 
 
 def _xml_present() -> bool:
+    if UPSTREAM_DIR is None:
+        return False
     return all((UPSTREAM_DIR / f"ir3-cat{c}.xml").is_file() for c in range(8))
 
 
 pytestmark = pytest.mark.skipif(
     not _xml_present(),
-    reason="Mesa XML not present in tests/upstream/",
+    reason="set MESA_DIR to a local Mesa checkout to run the ir3 XML validation",
 )
 
 
 @pytest.fixture(scope="module")
 def upstream_table():
     """Per-category list of MnemonicEntry from the parser."""
-    return parse_all()
+    return parse_all(UPSTREAM_DIR)
 
 
 @pytest.fixture(scope="module")

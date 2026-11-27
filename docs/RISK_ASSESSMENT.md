@@ -10,8 +10,9 @@ sandboxed JVM environment.
 ## Risk Categories
 
 ### Input Processing (Low Risk)
-- **Shader binary parsing**: The current loader treats input as raw bytes
-  at 8-byte instruction granularity. All reads are bounds-checked by
+- **Shader binary parsing**: The module ships no loader; shader words are
+  loaded with Ghidra's raw-binary loader and decoded at 8-byte instruction
+  granularity. All reads are bounds-checked by
   Ghidra's memory model. Malformed input produces UNKNOWN instructions,
   not crashes.
 - **Instruction decoding**: SLEIGH-based decoding is sandboxed within
@@ -20,9 +21,10 @@ sandboxed JVM environment.
 
 ### Supply Chain (Low Risk)
 - **No external dependencies**: Build depends only on Ghidra SDK.
-- **No network access**: The module operates entirely offline. The XML
-  encoding tables are consulted at development time only.
-- **Reproducible builds**: CI builds from source with pinned Ghidra
+- **No network access**: The module operates entirely offline. Mesa's XML
+  encoding tables are read only by an optional development-time test, from
+  a local checkout; they are not shipped.
+- **Pinned toolchain**: CI builds from source against a pinned Ghidra
   version.
 - **SBOM provided**: CycloneDX SBOM and SHA256SUMS in release artifacts.
 
@@ -40,8 +42,8 @@ sandboxed JVM environment.
 
 ## Mitigations
 
-1. All instruction-word reads use Ghidra's `Memory.getBytes()` with
-   length checks; no manual buffer arithmetic in the loader.
+1. All instruction-word reads go through Ghidra's memory model; the
+   module does no manual buffer arithmetic.
 2. The SLEIGH spec compiles cleanly with zero errors on every CI run.
 3. Unknown opcodes are surfaced rather than skipped, so analysts can
    spot coverage gaps.

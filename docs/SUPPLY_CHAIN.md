@@ -2,27 +2,31 @@
 
 ## Dependencies
 
-| Component | Version | Source | Verification |
-|-----------|---------|--------|-------------|
-| Ghidra SDK | 12.0.4 | NSA GitHub releases | SHA256 checksum |
-| Java | 21+ | Eclipse Temurin | GPG signed |
-| Gradle | 8.5+ | gradle.org | SHA256 checksum |
+| Component | Version | Source | How CI obtains it |
+|-----------|---------|--------|-------------------|
+| Ghidra SDK | 12.0.4 | NSA GitHub releases | Downloaded by URL pinned to the release build; not checksum-verified |
+| Java | 21 | Eclipse Temurin | `actions/setup-java` |
+| Gradle | 8.5+ | gradle.org | Pre-installed on the GitHub runner image |
 
 ## Reference data (development-time only)
 
-Adreno encoding tables are sourced from public, open-source Mesa files:
-
-- `src/freedreno/isa/*.xml` (MIT-licensed in Mesa).
-
-These XML files are consulted at development time to derive bit positions
-for the SLEIGH constructors. They are **not** redistributed in this repo
-or in build artifacts.
+The opcode cross-check in `tests/test_ir3_xml_validation.py` reads Mesa's
+public, MIT-licensed ir3 isaspec XML (`src/freedreno/isa/*.xml`) from a
+local Mesa checkout named by the `MESA_DIR` environment variable. Those
+files are not included in this repository or in build artifacts; without
+`MESA_DIR` the test is skipped. See DEVELOPMENT.md.
 
 ## Build Process
 
-1. Source code is hosted on GitHub with branch protection.
-2. CI builds use GitHub Actions with pinned action versions.
-3. Release artifacts include SHA256SUMS and CycloneDX SBOM.
+1. Source code is hosted on GitHub.
+2. CI builds use GitHub Actions. Actions are referenced by release tag
+   (e.g. `actions/checkout@v4`, `aquasecurity/trivy-action@v0.36.0`), not
+   by commit SHA.
+3. The release workflow compiles every SLEIGH language, fails if any
+   language in `adreno.ldefs` lacks its `.sla`, builds the extension, and
+   attaches the zip, a CycloneDX SBOM (`sbom.json`, from
+   `scripts/generate_sbom.py`) and `SHA256SUMS` to the GitHub release.
+   Release artifacts are not signed or attested.
 4. No external Maven/Gradle dependencies beyond the Ghidra framework.
 
 ## Verification
@@ -30,7 +34,7 @@ or in build artifacts.
 To verify a release:
 
 ```bash
-# Download release ZIP and SHA256SUMS
+# Download the release ZIP, sbom.json and SHA256SUMS
 sha256sum -c SHA256SUMS
 
 # Verify SBOM
@@ -39,7 +43,7 @@ cat sbom.json | python3 -m json.tool
 
 ## Reproducibility
 
-Builds can be reproduced from source:
+To build from source:
 
 ```bash
 git clone https://github.com/xpu-forge/ghidra-adreno.git
