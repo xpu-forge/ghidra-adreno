@@ -65,7 +65,11 @@ python3 -m pytest tests/ -v
 opcode bits against Mesa's ir3 isaspec XML. Mesa's files are not shipped in
 this repository: point `MESA_DIR` at the root of a local Mesa checkout
 (`git clone https://gitlab.freedesktop.org/mesa/mesa.git`); the test reads
-`$MESA_DIR/src/freedreno/isa/ir3-cat<N>.xml`. Without `MESA_DIR` the whole
+`$MESA_DIR/src/freedreno/isa/ir3-cat<N>.xml`. The expected results were
+measured against Mesa commit `6158072e6f2c06756c346c29700feb72a335c593`; check it out with
+`git -C "$MESA_DIR" checkout 6158072e6f2c`. Later revisions may differ (Mesa
+`3fd60168682a` adds an a4xx/a5xx `ldc` encoding that the cat6 grammar does
+not model). Without `MESA_DIR` the whole
 module is skipped. `scripts/parse_ir3_xml.py` reads the same location and
 exits with an error if `MESA_DIR` is unset.
 

@@ -15,7 +15,9 @@ then asserts:
 
 Mesa's XML is not shipped in this repository. Set ``MESA_DIR`` to the root
 of a local Mesa checkout (``git clone https://gitlab.freedesktop.org/mesa/mesa.git``)
-to run these tests; without it every test in this module is skipped.
+to run these tests; without it every test in this module is skipped. The
+expected results were measured against Mesa commit ``6158072e6f2c``
+(``git -C "$MESA_DIR" checkout 6158072e6f2c``); later Mesa revisions may differ.
 """
 
 from __future__ import annotations

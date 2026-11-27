@@ -135,9 +135,12 @@ export MESA_DIR=/path/to/mesa                      # ir3 XML validation
 python3 -m pytest tests/ -v
 ```
 
-With both variables set, 50 tests pass: 26 over the decoder and opcode
-table, 22 that check SLEIGH opcode bits against Mesa's ir3 XML, and 2 that
-run `sleigh -a` on the SLEIGH spec. Tests whose variable is unset are
+With both variables set and Mesa checked out at commit `6158072e6f2c`, 50 tests
+pass: 26 over the decoder and opcode table, 22 that check SLEIGH opcode bits
+against Mesa's ir3 XML, and 2 that run `sleigh -a` on the SLEIGH spec. Later
+Mesa revisions can differ: Mesa `3fd60168682a` adds an a4xx/a5xx `ldc`
+encoding that the cat6 grammar does not model, so the `ldc` check fails
+against current Mesa main. Tests whose variable is unset are
 skipped; Mesa's XML is not included in this repository (see
 [DEVELOPMENT.md](DEVELOPMENT.md)).
 
